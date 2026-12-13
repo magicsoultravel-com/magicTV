@@ -134,6 +134,9 @@ export function parseRemoteMessage(raw) {
         if (!isRemoteSlotId(msg.slotId)) return null;
         return { v: REMOTE_LINK_VERSION, type: 'screen', slotId: msg.slotId, enabled: msg.enabled === true };
     }
+    if (msg.type === 'screen-add') {
+        return { v: REMOTE_LINK_VERSION, type: 'screen-add' };
+    }
     if (msg.type === 'layout') {
         if (!REMOTE_LAYOUT_MODES.has(msg.mode)) return null;
         return { v: REMOTE_LINK_VERSION, type: 'layout', mode: msg.mode };
@@ -200,6 +203,10 @@ export function parseStateSnapshot(raw) {
         statusSlotId: isRemoteSlotId(snap.statusSlotId) ? snap.statusSlotId : 'center',
         masterVolume: Number.isFinite(masterVolume) ? Math.max(0, Math.min(1, masterVolume)) : 0.85,
         muteAll: snap.muteAll === true,
+        // TV-side screen cap (Max TVs setting, 1–9); drives the phone's "+".
+        maxScreens: Number.isFinite(Number(snap.maxScreens))
+            ? Math.max(1, Math.min(9, Math.round(Number(snap.maxScreens))))
+            : 6,
         slots
     };
 }

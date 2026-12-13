@@ -59,6 +59,8 @@ test('parseRemoteMessage validates focus/screen/layout/volume', () => {
     assert.equal(parseRemoteMessage({ type: 'focus', slotId: 'nope' }), null);
     assert.deepEqual(parseRemoteMessage({ type: 'screen', slotId: 'topLeft', enabled: true }),
         { v: 1, type: 'screen', slotId: 'topLeft', enabled: true });
+    assert.deepEqual(parseRemoteMessage({ type: 'screen-add' }),
+        { v: 1, type: 'screen-add' });
     assert.deepEqual(parseRemoteMessage({ type: 'layout', mode: 'theatre-wide' }),
         { v: 1, type: 'layout', mode: 'theatre-wide' });
     assert.equal(parseRemoteMessage({ type: 'layout', mode: 'spinny' }), null);
@@ -93,17 +95,21 @@ test('normalizeSlotSnapshot coerces defensively', () => {
 
 test('parseStateSnapshot keeps known slots and defaults safely', () => {
     const snap = parseStateSnapshot({
-        v: 1, seq: 7, appVersion: '1.2.0', statusSlotId: 'topLeft', masterVolume: 0.5,
+        v: 1, seq: 7, appVersion: '1.2.0', statusSlotId: 'topLeft', masterVolume: 0.5, maxScreens: 3,
         slots: {
             center: { enabled: true, name: 'BBC', volume: 0.8 },
             bogus: { name: 'Should be dropped' }
         }
     });
     assert.equal(snap.seq, 7);
+    assert.equal(snap.maxScreens, 3);
     assert.equal(snap.statusSlotId, 'topLeft');
     assert.equal(snap.slots.center.name, 'BBC');
     assert.equal(snap.slots.bogus, undefined);
     assert.equal(parseStateSnapshot({}), null);
     assert.equal(parseStateSnapshot(null), null);
     assert.equal(parseStateSnapshot({ slots: {} }).statusSlotId, 'center');
+    assert.equal(parseStateSnapshot({ slots: {} }).maxScreens, 6);
+    assert.equal(parseStateSnapshot({ slots: {}, maxScreens: 99 }).maxScreens, 9);
+    assert.equal(parseStateSnapshot({ slots: {}, maxScreens: 0 }).maxScreens, 1);
 });

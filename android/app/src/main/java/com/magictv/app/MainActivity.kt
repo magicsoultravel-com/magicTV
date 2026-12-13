@@ -271,8 +271,7 @@ class MainActivity : Activity() {
         connectivityCallback?.let { cb ->
             runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
         }
-        nsd?.unregister()
-        nsd?.stopDiscovery()
+        nsd?.releaseAll()
         server?.stop()
         localAssetServer?.stop()
         webView.removeJavascriptInterface("MagicTvNative")

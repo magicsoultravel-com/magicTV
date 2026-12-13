@@ -113,6 +113,7 @@ export function collectStateSnapshot() {
         statusSlotId: MultiView.statusSlotId || 'center',
         masterVolume: MultiView.sharedVolume ?? 0.85,
         muteAll: MultiView.isMuteAllActive?.() ?? false,
+        maxScreens: MultiView.getMaxMosaicSlots?.() ?? 6,
         slots
     };
 }
@@ -140,7 +141,15 @@ export async function applyRemoteMessage(msg) {
             MultiView.setStatusSlot?.(msg.slotId);
         }
     } else if (msg.type === 'screen') {
-        if (msg.slotId !== 'center') MultiView.setSideEnabled?.(msg.slotId, msg.enabled === true);
+        if (msg.slotId === 'center') {
+            // TV 1 is permanent.
+        } else if (msg.enabled === true) {
+            MultiView.setSideEnabled?.(msg.slotId, true);
+        } else {
+            MultiView.removeScreen?.(msg.slotId);
+        }
+    } else if (msg.type === 'screen-add') {
+        MultiView.addNextScreen?.();
     } else if (msg.type === 'layout') {
         MultiView.setSelectedLayoutMode?.(msg.mode);
     } else if (msg.type === 'volume') {
@@ -329,6 +338,7 @@ export function applyRemoteSnapshot(raw) {
     if (remoteState) {
         remoteState.seq = snap.seq;
         remoteState.connected = true;
+        remoteState.everConnected = true;
     }
 
     const focused = snap.slots[snap.statusSlotId] || snap.slots.center;
@@ -367,15 +377,29 @@ export function applyRemoteSnapshot(raw) {
         if (flagEl) flagEl.textContent = name && focused.country ? countryFlagEmoji(focused.country) : '';
     }
 
-    // Screen strip: highlight focused TV, hide disabled satellites.
+    // Screen strip: highlight focused TV, hide disabled satellites, drive
+    // the "+" add button and the expanded-grid count from the snapshot.
+    let enabledCount = 0;
     queryAllInApp('[data-screen-slot]').forEach((btn) => {
         const slotId = btn.getAttribute('data-screen-slot');
         const slot = snap.slots[slotId];
         if (!slot) return;
         btn.hidden = slotId !== 'center' && !slot.enabled;
+        if (slot.enabled) enabledCount += 1;
         btn.classList.toggle('is-active', slotId === snap.statusSlotId);
         const nameSpan = btn.querySelector('.tv-controls__screen-name');
-        if (nameSpan) nameSpan.textContent = slot.name || '';
+        if (nameSpan) {
+            const expanded = btn.closest('.remote-panel__footer-screens')?.classList.contains('is-screens-expanded');
+            nameSpan.hidden = !(expanded && slot.name);
+            nameSpan.textContent = slot.name || '';
+        }
+    });
+    const stripSection = document.querySelector?.('#remote-shell-screens-footer .remote-panel__footer-screens');
+    if (stripSection) stripSection.dataset.screenCount = String(Math.max(1, enabledCount));
+    queryAllInApp('.tv-controls__add-screen-btn').forEach((btn) => {
+        const atMax = enabledCount >= snap.maxScreens;
+        btn.hidden = atMax;
+        btn.classList.toggle('is-limit', atMax);
     });
 
     // Volume dials reflect the TV (master + focused TV gain).
@@ -431,8 +455,12 @@ async function pollOnce() {
         remoteState.connected = false;
         if (err?.code === 'unauthorized') {
             setRemoteStatus('Pairing needed — enter the PIN shown on the TV', false);
-        } else {
+        } else if (remoteState.everConnected) {
             setRemoteStatus('TV unreachable — check the TV is on and you share its Wi-Fi', false);
+        } else if (linkBaseUrl()) {
+            setRemoteStatus('Searching for TV…', false);
+        } else {
+            setRemoteStatus('TV not found yet — make sure the TV app is open on the same Wi-Fi', false);
         }
         const delay = remoteState.retryMs || RETRY_BASE_MS;
         remoteState.retryMs = Math.min(RETRY_MAX_MS, delay * 2);
@@ -477,6 +505,36 @@ function bindRemoteClickInterception() {
     document.addEventListener('click', (e) => {
         const target = e.target;
         if (!(target instanceof Element)) return;
+
+        // Multi-TV strip gestures (checked before tile focus, since the
+        // remove × lives inside the tile button).
+        const removeBtn = target.closest('.tv-controls__screen-remove');
+        if (removeBtn) {
+            const slotId = removeBtn.closest('[data-screen-slot]')?.getAttribute('data-screen-slot');
+            if (isRemoteSlotId(slotId) && slotId !== 'center') {
+                e.preventDefault();
+                e.stopPropagation();
+                sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'screen', slotId, enabled: false }).catch(() => {});
+            }
+            return;
+        }
+
+        const addBtn = target.closest('.tv-controls__add-screen-btn');
+        if (addBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'screen-add' }).catch(() => {});
+            return;
+        }
+
+        const expandBtn = target.closest('.tv-controls__screens-expand');
+        if (expandBtn) {
+            // Local-only toggle (expanded grid is phone chrome, not TV state).
+            const section = expandBtn.closest('.remote-panel__footer-screens');
+            section?.classList.toggle('is-screens-expanded');
+            expandBtn.setAttribute('aria-expanded', String(section?.classList.contains('is-screens-expanded')));
+            return;
+        }
 
         const screenBtn = target.closest('[data-screen-slot]');
         if (screenBtn) {
@@ -558,12 +616,22 @@ export function setRemoteEndpoint(host, port) {
     wakeRemoteLink();
 }
 
+/** Unhide the multi-TV strip footer (pinned chrome in remote role). */
+function ensureScreensFooter() {
+    const footer = el('remote-shell-screens-footer');
+    if (!footer) return;
+    footer.classList.remove('is-hidden');
+    footer.removeAttribute('hidden');
+    footer.setAttribute('aria-hidden', 'false');
+}
+
 export function initRemoteLink() {
     if (remoteState) return remoteState;
     remoteState = { seq: -1, retryMs: RETRY_BASE_MS, stopped: false, timer: null, connected: false };
     ensureLinkBar();
+    ensureScreensFooter();
     bindRemoteClickInterception();
-    setRemoteStatus(linkBaseUrl() ? 'Connecting to TV…' : 'No TV linked yet — tap “Pair / change TV”', false);
+    setRemoteStatus(linkBaseUrl() ? 'Searching for TV…' : 'TV not found yet — open the TV app on the same Wi-Fi', false);
     if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') wakeRemoteLink();

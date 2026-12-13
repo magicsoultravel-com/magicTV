@@ -7,30 +7,11 @@
  * nodes between hosts at runtime, so role hiding must win over module CSS.
  */
 
-/* ---- display (TV): no remote panel, no dock affordances ---- */
-body.role-display #remote-module-staging,
-body.role-display #remote-dock-tab,
-body.role-display #remote-dock-sheet,
-body.role-display #browser-dock-tab,
-body.role-display #browser-dock-sheet,
-body.role-display #remote-module,
-body.role-display #resume-session-modal {
-    display: none !important;
-}
-
-/* Display keeps the mosaic full-viewport: header stays, catalog body hidden. */
-body.role-display #tv-catalog-body {
-    display: none !important;
-}
-
-body.role-display .tv-content {
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
-body.role-display #player-slot {
-    height: 100%;
-}
+/* ---- display (TV): full standalone interface ----
+ * The TV runs the complete web app (catalog, docks, settings, resume
+ * modal) — modules stay closed until used, like on desktop. The phone
+ * remote overlays control via the link; nothing is hidden here by role.
+ * Only the phone's connection bar stays hidden (scoped below). */
 
 /* ---- remote (phone): remote panel becomes the whole app ---- */
 body.role-remote {
@@ -52,41 +33,164 @@ body.role-remote #remote-module {
     display: none !important;
 }
 
-/* The staging host normally holds the remote shell invisibly until a module
- * layout adopts it; in remote role it IS the visible surface. */
+/* Phone layout contract:
+ * - staging host is a fixed full-viewport flex column (link bar, channel
+ *   bar, scroll pager, pinned multi-TV strip);
+ * - `.remote-module__scroll` is the ONLY scroller: a vertical snap pager.
+ *   Page 1 = keypad (fits exactly), page 2 = reserved radio screen
+ *   (swipe up). The strip footer lives outside it and never scrolls. */
 body.role-remote #remote-module-staging {
     display: flex !important;
     flex-direction: column;
     position: fixed;
     inset: 0;
     z-index: 30;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--tv-bg, #0a0e27);
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
         env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    height: 100vh;
+    height: 100dvh;
 }
 
 body.role-remote #tv-catalog-body {
-    display: block !important;
+    display: flex !important;
+    flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
 }
 
+/* The shell is a plain full-width column on the phone: no dialog width
+ * pinning, no auto margins — the pager owns the height. */
 body.role-remote #remote-shell {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
 }
 
 body.role-remote .remote-module__scroll {
     flex: 1 1 auto;
-    overflow-y: visible;
+    min-height: 0;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+/* Slim chrome: brand line + drag-handle padding are desktop-dialog
+ * artifacts; on the phone they just waste a row. */
+body.role-remote .remote-module__brand {
+    display: none;
+}
+
+body.role-remote .remote-module__chrome {
+    padding: 0.35rem 0.75rem 0.25rem;
+    gap: 0.15rem;
+}
+
+/* Catalog nav row is meaningless until phone-side browsing exists. */
+body.role-remote #remote-panel-nav-group {
+    display: none !important;
+}
+
+/* Pager pages: keypad + reserved radio screen, each one snap-stop tall. */
+body.role-remote #remote-panel {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+body.role-remote #remote-radio-page {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    text-align: center;
+    color: var(--tv-text-secondary, #b3b3b3);
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__hint {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+/* Keys sized from the viewport: 5 columns across the width, and the
+ * 6 keyed rows + volume row share the page height. --remote-scale: 1
+ * keeps typography math in the shared CSS sane. Desktop dialog rules
+ * (260px cap, min-height stretch) are overridden in role scope. */
+body.role-remote {
+    --remote-scale: 1;
+    --remote-btn-size: min(
+        calc((100vw - 5 * 0.75rem) / 5),
+        calc((100dvh - 11.5rem) / 7)
+    );
+    --remote-grid-gap: 0.5rem;
+    --remote-grid-width: 100%;
+}
+
+body.role-remote #remote-panel .remote-panel__grid {
+    max-width: none;
+    min-height: 0;
+    flex: 1 1 auto;
+    align-content: space-between;
+    padding: 0.25rem 0.5rem 0.5rem;
+}
+
+/* Multi-TV strip: pinned at the bottom (outside the pager), always shown
+ * in remote role. Collapsed = number tiles + "+"; expanded = big tappable
+ * tiles with names + remove ×. Tiles are ≥44px tall for touch. */
+body.role-remote #remote-shell-screens-footer {
+    flex: 0 0 auto;
+}
+
+body.role-remote .remote-panel__footer-screens {
+    --strip-tile-w: 2.75rem;
+    --strip-tile-h: 2.75rem;
+    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+}
+
+body.role-remote .remote-panel__footer-screens.is-screens-expanded {
+    --strip-tile-w: calc((100vw - 2.5rem) / 3);
+    --strip-tile-h: calc((100vw - 2.5rem) / 3 * 0.62);
+    min-height: 0;
+    padding-top: 0.6rem;
+    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Touch targets: hover trays are pointer-odd on touch; the remove × and
+ * screen-actions must be visible without hover in expanded mode. */
+body.role-remote .remote-panel__footer-screens .tv-controls__screens-expand {
+    opacity: 0.7;
+    pointer-events: auto;
+    width: 1.6rem;
+    height: 1.6rem;
+}
+
+body.role-remote .remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-remove,
+body.role-remote .remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-action:not(:disabled) {
+    opacity: 0.9;
+    transform: scale(1.4);
+}
+
+body.role-remote .remote-panel__footer-screens .tv-controls__screen-btn {
+    min-height: 2.75rem;
 }
 
 /* Phone connection bar (static in index.html, driven by js/remoteLink.js).
  * Only visible in remote role; hidden elsewhere even before JS runs. */
-body:not(.role-remote) #remote-link-bar {
+body:not(.role-remote) #remote-link-bar,
+body:not(.role-remote) #remote-radio-page {
     display: none !important;
 }
 
