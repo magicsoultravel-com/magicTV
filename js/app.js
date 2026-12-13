@@ -932,6 +932,8 @@ async function init() {
         if (appRole === 'remote') {
             window.MagicTvRemoteLink.setEndpoint = (h, p) => setRemoteEndpoint(h, p);
             window.MagicTvRemoteLink.wake = () => wakeRemoteLink();
+            // Phone tab bar drives the app's own tab system.
+            window.__magicTvSwitchTab = (tab) => switchTabFromRemote(tab);
         }
     }
 

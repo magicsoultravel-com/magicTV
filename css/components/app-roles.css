@@ -20,7 +20,6 @@ body.role-remote {
 
 body.role-remote .tv-header,
 body.role-remote #player-slot,
-body.role-remote #browser-shell,
 body.role-remote #browser-module,
 body.role-remote #guide-panel,
 body.role-remote #radio-module,
@@ -31,6 +30,78 @@ body.role-remote #browser-dock-tab,
 body.role-remote #browser-dock-sheet,
 body.role-remote #remote-module {
     display: none !important;
+}
+
+/* Tab surfaces: remote shell vs browser shell share the staging column.
+ * The app's own tab system (is-remote-view / active panels) decides which
+ * panels paint; role CSS decides which shell is on screen. */
+body.role-remote.phone-tab-remote #browser-shell {
+    display: none !important;
+}
+
+body.role-remote.phone-tab-browser #remote-shell {
+    display: none !important;
+}
+
+/* Browser shell on the phone: full width, own scroll, no dialog pinning. */
+body.role-remote #browser-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+}
+
+body.role-remote #browser-shell .remote-module__chrome {
+    display: none;
+}
+
+body.role-remote #browser-shell .remote-module__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scroll-snap-type: none;
+}
+
+/* Settings subsections that need TV list sync stay hidden on the phone. */
+body.role-remote #hidden-channels-section,
+body.role-remote #visited-channels-section {
+    display: none !important;
+}
+
+/* Phone tab bar (static in index.html, driven by js/remoteLink.js). */
+body:not(.role-remote) #remote-tab-bar {
+    display: none !important;
+}
+
+body.role-remote #remote-tab-bar {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--tv-border, #2a2e3a);
+    background: var(--tv-bg-secondary, #141829);
+    overflow-x: auto;
+}
+
+body.role-remote #remote-tab-bar button {
+    flex: 1 1 0;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.25rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--tv-text-secondary, #b3b3b3);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+body.role-remote #remote-tab-bar button.is-active {
+    color: var(--tv-accent, #00ff88);
+    border-color: currentColor;
 }
 
 /* Phone layout contract:
@@ -123,6 +194,54 @@ body.role-remote #remote-radio-page {
 body.role-remote #remote-radio-page .remote-radio-page__hint {
     font-size: 0.85rem;
     opacity: 0.75;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__station {
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: var(--tv-text-primary, #fff);
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__sub {
+    font-size: 0.9rem;
+    opacity: 0.85;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__transport {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__transport button {
+    min-width: 3.25rem;
+    min-height: 3.25rem;
+    border-radius: 999px;
+    border: 1px solid var(--tv-border, #2a2e3a);
+    background: var(--tv-bg-secondary, #141829);
+    color: var(--tv-text-primary, #fff);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__fav.is-active {
+    color: var(--tv-main-3, #ff00ff);
+    border-color: currentColor;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__vol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: min(18rem, 80vw);
+    font-size: 0.85rem;
+}
+
+body.role-remote #remote-radio-page .remote-radio-page__volume {
+    width: 100%;
+    min-height: 2.5rem;
 }
 
 /* Keys sized from the viewport: 5 columns across the width, and the

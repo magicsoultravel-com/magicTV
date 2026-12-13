@@ -19,8 +19,13 @@
  */
 import { MultiView, SLOT_SCREEN_LABELS } from './multiView.js';
 import { RemotePanel } from './ui/remotePanel.js';
-import { channelKey } from './tvProviders/channelShape.js';
+import { TvProviderRegistry } from './tvProviders/registry.js';
+import { channelKey, parseChannelKey } from './tvProviders/channelShape.js';
 import { FavoritesRecents } from './storage/favoritesRecents.js';
+import { SettingsStore } from './storage/settingsStore.js';
+import { RadioPlayer } from './radio/radioPlayer.js';
+import { navigateStation } from './radio/stationNav.js';
+import { savePlayerState } from './storage/playerState.js';
 import { countryFlagEmoji, el, queryAllInApp } from './tvUtils.js';
 import {
     isRemoteSlotId, parseAppRole, parseLinkEndpoint, parseRemoteMessage,
@@ -99,12 +104,71 @@ function collectSlotSnapshot(slotId) {
     };
 }
 
+/** TV-authoritative library entries (favorites/recents) for the snapshot. */
+function collectLibrarySnapshot() {
+    const toEntry = (e) => ({
+        key: e?.key || '',
+        name: e?.name || '',
+        logo: e?.logo || '',
+        country: e?.countrycode || e?.country || '',
+        at: Number.isFinite(e?.at) ? e.at : 0
+    });
+    let favorites = [];
+    let recents = [];
+    try { favorites = (FavoritesRecents.getFavoritesMeta?.() || []).map(toEntry); } catch { favorites = []; }
+    try { recents = (FavoritesRecents.getRecentsMeta?.() || []).map(toEntry); } catch { recents = []; }
+    return { favorites, recents };
+}
+
+/** Allowlisted TV settings echoed back so the phone panel shows truth. */
+export function collectRemoteSettings() {
+    const safe = (fn, fallback) => { try { return fn(); } catch { return fallback; } };
+    return {
+        maxScreens: safe(() => MultiView.getMaxMosaicSlots?.() ?? 6, 6),
+        bufferSize: safe(() => MultiView.getBufferSize?.() ?? 30, 30),
+        reattemptInterval: safe(() => MultiView.getReattemptInterval?.() ?? 9, 9),
+        reattempts: safe(() => MultiView.getReattempts?.() ?? 5, 5),
+        recentsCap: safe(() => SettingsStore.getRecentsCap?.() ?? 100, 100),
+        catalogLayout: safe(() => SettingsStore.getCatalogLayout?.() ?? 'tiles', 'tiles'),
+        chanSwitchMode: safe(() => SettingsStore.getChanSwitchMode?.() ?? 'classic', 'classic'),
+        swapTransition: safe(() => SettingsStore.getSwapTransition?.() ?? 'instant', 'instant'),
+        catalogTransition: safe(() => SettingsStore.getCatalogTransition?.() ?? 'instant', 'instant'),
+        shutdownTransition: safe(() => SettingsStore.getShutdownTransition?.() ?? 'power', 'power'),
+        headerMode: safe(() => SettingsStore.getHeaderMode?.() ?? 'colorMark', 'colorMark'),
+        radioEnabled: safe(() => SettingsStore.getRadioEnabled?.() ?? false, false)
+    };
+}
+
+/** Radio block of the snapshot (station + transport state). */
+function collectRadioSnapshot() {
+    const station = RadioPlayer.station;
+    let favorite = false;
+    try { favorite = Boolean(station && RadioPlayer.isFavorite(station)); } catch { favorite = false; }
+    return {
+        station: station ? {
+            key: channelKey(station) || station.stationuuid || '',
+            name: station.name || '',
+            favicon: station.favicon || '',
+            country: station.countrycode || station.country || ''
+        } : null,
+        playing: RadioPlayer.playing === true,
+        loading: RadioPlayer.loading === true,
+        loadPhase: RadioPlayer.loadPhase || 'idle',
+        muted: RadioPlayer.muted === true,
+        volume: Number.isFinite(RadioPlayer.volume) ? RadioPlayer.volume : 0.85,
+        error: typeof RadioPlayer.error === 'string' ? RadioPlayer.error : '',
+        favorite,
+        enabled: SettingsStore.getRadioEnabled?.() ?? false
+    };
+}
+
 /** Build the wire snapshot the phone renders (and long-polls for). */
 export function collectStateSnapshot() {
     const slots = {};
     for (const slotId of Object.keys(MultiView.slots || {})) {
         if (isRemoteSlotId(slotId)) slots[slotId] = collectSlotSnapshot(slotId);
     }
+    const library = collectLibrarySnapshot();
     return {
         v: REMOTE_LINK_VERSION,
         type: 'state',
@@ -114,6 +178,10 @@ export function collectStateSnapshot() {
         masterVolume: MultiView.sharedVolume ?? 0.85,
         muteAll: MultiView.isMuteAllActive?.() ?? false,
         maxScreens: MultiView.getMaxMosaicSlots?.() ?? 6,
+        favorites: library.favorites,
+        recents: library.recents,
+        settings: collectRemoteSettings(),
+        radio: collectRadioSnapshot(),
         slots
     };
 }
@@ -164,9 +232,95 @@ export async function applyRemoteMessage(msg) {
             MultiView.setStatusSlot?.(msg.slotId);
         }
         await RemotePanel.handleRemoteAction(msg.action);
+    } else if (msg.type === 'play') {
+        await applyPlayMessage(msg);
+    } else if (msg.type === 'favorite') {
+        await applyFavoriteMessage(msg.channelKey);
+    } else if (msg.type === 'settings') {
+        applySettingsPatch(msg.patch);
+    } else if (msg.type === 'radio') {
+        await applyRadioMessage(msg);
     }
 
     return notifyStateChanged();
+}
+
+/**
+ * Phone picked a channel: resolve it through the TV's provider (same path
+ * as share deep links) and play on the requested/focused slot.
+ */
+async function applyPlayMessage(msg) {
+    const parsed = parseChannelKey(msg.channelKey);
+    if (!parsed) return;
+    const channel = await TvProviderRegistry.getChannel(parsed).catch(() => null);
+    if (!channel?.url_resolved && !channel?.url) return;
+    let slotId = msg.slotId || MultiView.statusSlotId || 'center';
+    if (slotId !== 'center' && !MultiView.slots?.[slotId]?.enabled) slotId = MultiView.statusSlotId || 'center';
+    MultiView.setStatusSlot?.(slotId);
+    await MultiView.playOnSlot(slotId, channel).catch(() => {});
+}
+
+/** Phone toggled a favorite: TV library is authoritative. */
+async function applyFavoriteMessage(key) {
+    const parsed = parseChannelKey(key);
+    if (!parsed) return;
+    const existing = (FavoritesRecents.getFavorites() || []).includes(key);
+    if (existing) {
+        const channel = await TvProviderRegistry.getChannel(parsed).catch(() => null);
+        FavoritesRecents.toggleFavorite(channel || { ...parsed, providerId: parsed.providerId, channelId: parsed.channelId });
+        return;
+    }
+    const channel = await TvProviderRegistry.getChannel(parsed).catch(() => null);
+    if (channel) FavoritesRecents.toggleFavorite(channel);
+}
+
+/** Allowlisted settings patch → store setters (TV-side only). */
+export function applySettingsPatch(patch) {
+    if (!patch || typeof patch !== 'object') return;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+    if ('maxScreens' in patch && num(patch.maxScreens) !== null) {
+        MultiView.setMaxMosaicSlots?.(num(patch.maxScreens));
+        SettingsStore.setMaxMosaicSlots?.(num(patch.maxScreens));
+    }
+    if ('bufferSize' in patch && num(patch.bufferSize) !== null) MultiView.setBufferSize?.(num(patch.bufferSize));
+    if ('reattemptInterval' in patch && num(patch.reattemptInterval) !== null) MultiView.setReattemptInterval?.(num(patch.reattemptInterval));
+    if ('reattempts' in patch && num(patch.reattempts) !== null) MultiView.setReattempts?.(num(patch.reattempts));
+    if ('recentsCap' in patch && num(patch.recentsCap) !== null) SettingsStore.setRecentsCap?.(num(patch.recentsCap));
+    if ('catalogLayout' in patch && typeof patch.catalogLayout === 'string') SettingsStore.setCatalogLayout?.(patch.catalogLayout);
+    if ('chanSwitchMode' in patch && typeof patch.chanSwitchMode === 'string') SettingsStore.setChanSwitchMode?.(patch.chanSwitchMode);
+    if ('swapTransition' in patch && typeof patch.swapTransition === 'string') SettingsStore.setSwapTransition?.(patch.swapTransition);
+    if ('catalogTransition' in patch && typeof patch.catalogTransition === 'string') SettingsStore.setCatalogTransition?.(patch.catalogTransition);
+    if ('shutdownTransition' in patch && typeof patch.shutdownTransition === 'string') SettingsStore.setShutdownTransition?.(patch.shutdownTransition);
+    if ('headerMode' in patch && typeof patch.headerMode === 'string') SettingsStore.setHeaderMode?.(patch.headerMode);
+    if ('radioEnabled' in patch) SettingsStore.setRadioEnabled?.(patch.radioEnabled === true);
+    MultiView.syncSettingsToggles?.();
+}
+
+/** Radio transport from the phone's radio page / radio catalog. */
+async function applyRadioMessage(msg) {
+    switch (msg.action) {
+        case 'play':
+            if (msg.stationKey) await RadioPlayer.playStation(msg.stationKey).catch(() => {});
+            else await RadioPlayer.play().catch(() => {});
+            break;
+        case 'pause': RadioPlayer.pause(); break;
+        case 'toggle': await RadioPlayer.togglePlay().catch(() => {}); break;
+        case 'stop': RadioPlayer.stop(); break;
+        case 'mute': RadioPlayer.mute(); break;
+        case 'unmute': RadioPlayer.unmute(); break;
+        case 'toggle-mute': RadioPlayer.toggleMute(); break;
+        case 'station-up': await navigateStation('up').catch(() => {}); break;
+        case 'station-down': await navigateStation('down').catch(() => {}); break;
+        case 'favorite': {
+            const target = msg.stationKey || RadioPlayer.station;
+            if (target) RadioPlayer.toggleFavorite(target);
+            break;
+        }
+        case 'volume':
+            if (Number.isFinite(msg.value)) RadioPlayer.setVolume(msg.value);
+            break;
+        default: break;
+    }
 }
 
 /**
@@ -224,6 +378,7 @@ export function initDisplayLink(deps = {}) {
             version: REMOTE_LINK_VERSION
         };
         window.addEventListener('tv:state_changed', () => { notifyStateChanged(); });
+        window.addEventListener('radio:state_changed', () => { notifyStateChanged(); });
     }
     notifyStateChanged();
     return displayDeps;
@@ -429,9 +584,121 @@ export function applyRemoteSnapshot(raw) {
         if (stopBtn) stopBtn.classList.toggle('is-hidden', !anyPlaying);
     } catch { /* optional chrome */ }
 
+    applyLibrarySnapshot(snap);
+    applySettingsSnapshot(snap.settings);
+    applyRadioSnapshot(snap.radio);
+
     const ver = snap.appVersion ? ` · TV app ${snap.appVersion}` : '';
     setRemoteStatus(focused?.name ? `TV ${focused.label || '1'} · ${focused.name}${ver}` : `Connected${ver}`, true);
     return snap;
+}
+
+/**
+ * Mirror TV favorites/recents into phone-local state so the existing grids
+ * (ChannelGrid/FavoritesFolders) render the TV library unchanged.
+ * Dedupes by library signature to avoid re-render churn on every poll.
+ */
+let lastLibrarySignature = '';
+function applyLibrarySnapshot(snap) {
+    const signature = JSON.stringify([snap.favorites, snap.recents]);
+    if (signature === lastLibrarySignature) return;
+    lastLibrarySignature = signature;
+    try {
+        const favKeys = snap.favorites.map((e) => e.key);
+        const favMeta = snap.favorites.map((e) => ({
+            key: e.key, name: e.name || '', logo: e.logo || '', countrycode: e.country || '', at: e.at || 0
+        }));
+        const recMeta = snap.recents.map((e) => ({
+            key: e.key, name: e.name || '', logo: e.logo || '', countrycode: e.country || '', at: e.at || 0
+        }));
+        savePlayerState({
+            favorites: favKeys,
+            favoritesMeta: favMeta,
+            favoritesRootOrder: favKeys,
+            favoriteFolders: [],
+            recentsMeta: recMeta,
+            recents: recMeta.map((e) => e.key)
+        });
+        import('./ui/channelGrid.js')
+            .then(({ ChannelGrid }) => {
+                ChannelGrid.refreshFavorites?.();
+                ChannelGrid.refreshRecents?.();
+            })
+            .catch(() => {});
+    } catch { /* mirror is best-effort */ }
+}
+
+let lastSettingsSignature = '';
+/** Reflect TV settings into the phone's settings controls (TV wins). */
+function applySettingsSnapshot(settings) {
+    if (!settings || typeof settings !== 'object') return;
+    const signature = JSON.stringify(settings);
+    if (signature === lastSettingsSignature) return;
+    lastSettingsSignature = signature;
+
+    const setVal = (id, value) => {
+        const node = el(id);
+        if (node && value != null && document.activeElement !== node) node.value = String(value);
+    };
+    setVal('max-tvs-input', settings.maxScreens);
+    setVal('buffer-size-select', settings.bufferSize);
+    setVal('reattempt-interval-input', settings.reattemptInterval);
+    setVal('reattempts-input', settings.reattempts);
+    setVal('recents-cap-input', settings.recentsCap);
+    setVal('catalog-layout-btn', settings.catalogLayout);
+    setVal('header-mode-select', settings.headerMode);
+    setVal('chan-switch-mode-select', settings.chanSwitchMode);
+    setVal('swap-transition-select', settings.swapTransition);
+    setVal('catalog-transition-select', settings.catalogTransition);
+    setVal('shutdown-transition-select', settings.shutdownTransition);
+
+    const radioToggle = el('radio-enabled');
+    if (radioToggle && typeof settings.radioEnabled === 'boolean' && document.activeElement !== radioToggle) {
+        radioToggle.checked = settings.radioEnabled;
+    }
+}
+
+/** Forward one settings control change to the TV (allowlisted keys only). */
+function sendSettingsPatch(patch) {
+    sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'settings', patch })
+        .catch(() => { setRemoteStatus('TV unreachable — setting not applied', false); wakeRemoteLink(); });
+}
+
+/** Render radio transport state onto the reserved snap page + page keys. */
+function applyRadioSnapshot(radio) {
+    if (!radio) return;
+    const page = el('remote-radio-page');
+    if (!page) return;
+    const title = page.querySelector('.remote-radio-page__station');
+    const sub = page.querySelector('.remote-radio-page__sub');
+    const toggleBtn = page.querySelector('.remote-radio-page__toggle');
+    const favBtn = page.querySelector('.remote-radio-page__fav');
+    const name = radio.station?.name || '';
+    if (title) title.textContent = name || 'No station';
+    if (sub) {
+        sub.textContent = radio.loading
+            ? 'Connecting…'
+            : (radio.error || (radio.playing ? 'Playing' : 'Paused'));
+    }
+    if (toggleBtn) {
+        toggleBtn.textContent = radio.playing ? '⏸' : '▶';
+        toggleBtn.setAttribute('aria-pressed', String(radio.playing));
+        toggleBtn.title = radio.playing ? 'Pause radio' : 'Play radio';
+    }
+    if (favBtn) {
+        favBtn.classList.toggle('is-active', radio.favorite === true);
+        favBtn.setAttribute('aria-pressed', String(radio.favorite === true));
+    }
+    const vol = page.querySelector('.remote-radio-page__volume');
+    if (vol && document.activeElement !== vol) vol.value = String(Math.round((radio.volume ?? 0.85) * 100));
+    const muteBtn = page.querySelector('.remote-radio-page__mute');
+    if (muteBtn) muteBtn.setAttribute('aria-pressed', String(radio.muted === true));
+}
+
+/** Send one radio transport message to the TV. */
+function sendRadio(action, extra = {}) {
+    sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'radio', action, ...extra })
+        .catch(() => { setRemoteStatus('TV unreachable — radio press discarded', false); wakeRemoteLink(); });
 }
 
 function schedulePoll(delayMs) {
@@ -506,6 +773,69 @@ function bindRemoteClickInterception() {
         const target = e.target;
         if (!(target instanceof Element)) return;
 
+        // Phone tab nav (Remote/Browse/Favorites/Recents/Settings).
+        const tabBtn = target.closest('[data-phone-tab]');
+        if (tabBtn) {
+            const tab = tabBtn.getAttribute('data-phone-tab');
+            if (tab) {
+                e.preventDefault();
+                e.stopPropagation();
+                activatePhoneTab(tab);
+            }
+            return;
+        }
+
+        // Radio page transport.
+        if (target.closest('.remote-radio-page__toggle')) { e.preventDefault(); e.stopPropagation(); sendRadio('toggle'); return; }
+        if (target.closest('.remote-radio-page__stop')) { e.preventDefault(); e.stopPropagation(); sendRadio('stop'); return; }
+        if (target.closest('.remote-radio-page__mute')) { e.preventDefault(); e.stopPropagation(); sendRadio('toggle-mute'); return; }
+        if (target.closest('.remote-radio-page__fav')) { e.preventDefault(); e.stopPropagation(); sendRadio('favorite'); return; }
+        if (target.closest('.remote-radio-page__up')) { e.preventDefault(); e.stopPropagation(); sendRadio('station-up'); return; }
+        if (target.closest('.remote-radio-page__down')) { e.preventDefault(); e.stopPropagation(); sendRadio('station-down'); return; }
+
+        // Channel tiles: play on the TV (browse/favorites/recents grids).
+        // Capture phase beats ChannelGrid's local onPlay wiring.
+        const favBtn = target.closest('.channel-tile__fav-btn');
+        if (favBtn) {
+            const key = favBtn.closest('.channel-tile')?.dataset.channel;
+            if (key) {
+                e.preventDefault();
+                e.stopPropagation();
+                sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'favorite', channelKey: key }).catch(() => {});
+            }
+            return;
+        }
+        const hideBtn = target.closest('.channel-tile__hide-btn, .channel-tile__refresh-btn');
+        if (hideBtn) {
+            // Local-only tile chrome (hide is TV-personal; refresh is local
+            // frame work) — let the tile's own handlers run.
+            return;
+        }
+        const tile = target.closest('.channel-tile[data-channel]');
+        if (tile) {
+            const key = tile.dataset.channel;
+            if (key) {
+                e.preventDefault();
+                e.stopPropagation();
+                sendRemoteMessage({
+                    v: REMOTE_LINK_VERSION, type: 'play', channelKey: key, slotId: focusedPhoneSlotId()
+                }).catch(() => {});
+            }
+            return;
+        }
+
+        // Radio station tiles (radio catalog): play on the TV's radio.
+        const stationTile = target.closest('[data-station-uuid], .station-tile[data-station]');
+        if (stationTile) {
+            const key = stationTile.dataset.stationUuid || stationTile.dataset.station;
+            if (key) {
+                e.preventDefault();
+                e.stopPropagation();
+                sendRadio('play', { stationKey: key });
+            }
+            return;
+        }
+
         // Multi-TV strip gestures (checked before tile focus, since the
         // remove × lives inside the tile button).
         const removeBtn = target.closest('.tv-controls__screen-remove');
@@ -564,11 +894,39 @@ function bindRemoteClickInterception() {
         sendAction(action, focusedPhoneSlotId());
     }, true);
 
-    // Volume sliders: forward master / TV gain (debounced).
+    // Settings controls: forward allowlisted edits to the TV.
+    const SETTINGS_INPUT_MAP = {
+        'max-tvs-input': (v) => ({ maxScreens: Number(v) }),
+        'buffer-size-select': (v) => ({ bufferSize: Number(v) }),
+        'reattempt-interval-input': (v) => ({ reattemptInterval: Number(v) }),
+        'reattempts-input': (v) => ({ reattempts: Number(v) }),
+        'recents-cap-input': (v) => ({ recentsCap: Number(v) }),
+        'header-mode-select': (v) => ({ headerMode: String(v) }),
+        'chan-switch-mode-select': (v) => ({ chanSwitchMode: String(v) }),
+        'swap-transition-select': (v) => ({ swapTransition: String(v) }),
+        'catalog-transition-select': (v) => ({ catalogTransition: String(v) }),
+        'shutdown-transition-select': (v) => ({ shutdownTransition: String(v) }),
+        'radio-enabled': (v, node) => ({ radioEnabled: node.checked === true })
+    };
+    document.addEventListener('change', (e) => {
+        const node = e.target;
+        if (!(node instanceof Element) || !node.id) return;
+        const mapFn = SETTINGS_INPUT_MAP[node.id];
+        if (!mapFn) return;
+        lastSettingsSignature = ''; // let the TV echo repaint authoritatively
+        sendSettingsPatch(mapFn(node.value, node));
+    }, true);
+
+    // Volume sliders: forward master / TV gain (debounced); radio-page volume.
     let volTimer = null;
     document.addEventListener('input', (e) => {
         const slider = e.target;
         if (!(slider instanceof Element)) return;
+        if (slider.classList.contains('remote-radio-page__volume')) {
+            const value = Number(slider.value) / 100;
+            if (Number.isFinite(value)) sendRadio('volume', { value });
+            return;
+        }
         const master = slider.id === 'volume-slider';
         if (!master && slider.id !== 'tv-volume-slider') return;
         const value = Number(slider.value) / 100;
@@ -585,9 +943,10 @@ function ensureLinkBar() {
     if (typeof document === 'undefined') return;
     const bar = el('remote-link-bar');
     if (!bar) return;
-    // Move the static bar to the top of the remote shell (role CSS shows it
-    // only there); its Pair button is wired once via a delegated listener.
-    const host = el('remote-shell');
+    // Move the static bar to the top of the staging column (above the
+    // catalog body) so the connection state persists across phone tabs.
+    const catalogBody = el('tv-catalog-body');
+    const host = catalogBody?.parentElement || el('remote-shell');
     if (host && bar.parentElement !== host) host.prepend(bar);
     if (bar.dataset.linkBarWired === '1') return;
     bar.dataset.linkBarWired = '1';
@@ -616,6 +975,60 @@ export function setRemoteEndpoint(host, port) {
     wakeRemoteLink();
 }
 
+const PHONE_TABS = ['remote', 'browse', 'favorites', 'recents', 'settings'];
+
+/**
+ * Activate a phone tab: remote pager vs browser panel. Reuses the app's own
+ * tab system (`switchTab` via the registered deps) so panels, catalog
+ * chrome and scroll handling stay the app's. Falls back to manual panel
+ * toggling if the app hasn't wired deps yet (early boot).
+ */
+export function activatePhoneTab(tab) {
+    if (!PHONE_TABS.includes(tab)) return;
+    document.querySelectorAll('[data-phone-tab]').forEach((btn) => {
+        const on = btn.getAttribute('data-phone-tab') === tab;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+    const body = document.body;
+    body?.classList.toggle('phone-tab-remote', tab === 'remote');
+    body?.classList.toggle('phone-tab-browser', tab !== 'remote');
+    // App tab switch (deps.switchTab registered in app.js init).
+    try {
+        const fn = window.__magicTvSwitchTab;
+        if (typeof fn === 'function') { fn(tab); return; }
+    } catch { /* fall through */ }
+    // Fallback: toggle panels directly (joined layout semantics).
+    const root = el('tv-catalog-body');
+    root?.classList.toggle('is-remote-view', tab === 'remote');
+    const panel = el(`${tab}-panel`);
+    document.querySelectorAll('.tv-panel').forEach((p) => p.classList.toggle('is-active', p === panel));
+}
+
+/** Wire the phone tab bar (static markup in #remote-tab-bar). */
+function ensurePhoneTabBar() {
+    const bar = el('remote-tab-bar');
+    if (!bar) return;
+    // Sit directly under the link bar at staging level (persists across tabs).
+    const linkBar = el('remote-link-bar');
+    const host = linkBar?.parentElement || el('tv-catalog-body')?.parentElement;
+    if (host && bar.parentElement !== host) {
+        if (linkBar && linkBar.nextSibling) host.insertBefore(bar, linkBar.nextSibling);
+        else host.prepend(bar);
+    }
+    if (bar.dataset.wired !== '1') {
+        bar.dataset.wired = '1';
+        bar.querySelectorAll('[data-phone-tab]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tab = btn.getAttribute('data-phone-tab');
+                if (tab) activatePhoneTab(tab);
+            });
+        });
+    }
+    // Reflect current app tab if the app already switched.
+    activatePhoneTab('remote');
+}
+
 /** Unhide the multi-TV strip footer (pinned chrome in remote role). */
 function ensureScreensFooter() {
     const footer = el('remote-shell-screens-footer');
@@ -629,6 +1042,7 @@ export function initRemoteLink() {
     if (remoteState) return remoteState;
     remoteState = { seq: -1, retryMs: RETRY_BASE_MS, stopped: false, timer: null, connected: false };
     ensureLinkBar();
+    ensurePhoneTabBar();
     ensureScreensFooter();
     bindRemoteClickInterception();
     setRemoteStatus(linkBaseUrl() ? 'Searching for TV…' : 'TV not found yet — open the TV app on the same Wi-Fi', false);

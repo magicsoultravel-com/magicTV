@@ -24,6 +24,37 @@ export const REMOTE_LAYOUT_MODES = new Set([
 ]);
 
 /**
+ * TV-authoritative settings the phone may edit (settings patch messages).
+ * Keys are wire names; the display side maps them to store setters
+ * (see REMOTE_SETTINGS_APPLY in js/remoteLink.js). Phone-local cosmetic
+ * settings (text size, tile width, theme…) are intentionally absent.
+ */
+export const REMOTE_SETTINGS_KEYS = new Set([
+    'maxScreens', 'bufferSize', 'reattemptInterval', 'reattempts',
+    'recentsCap', 'catalogLayout', 'chanSwitchMode',
+    'swapTransition', 'catalogTransition', 'shutdownTransition',
+    'headerMode', 'radioEnabled'
+]);
+
+/** Radio transport actions the phone may send (radio messages). */
+export const REMOTE_RADIO_ACTIONS = new Set([
+    'play', 'pause', 'toggle', 'stop', 'mute', 'unmute', 'toggle-mute',
+    'station-up', 'station-down', 'favorite', 'volume'
+]);
+
+/** Channel-key shape: `provider:channelId` (provider ids are lowercase slugs). */
+const CHANNEL_KEY_RE = /^[a-z0-9][a-z0-9_-]*:[^\s:'"<>&/]+$/i;
+
+export function isChannelKey(value) {
+    return typeof value === 'string' && value.length <= 200 && CHANNEL_KEY_RE.test(value);
+}
+
+/** Radio station key shape: `provider:stationId` (same slug rules). */
+export function isStationKey(value) {
+    return isChannelKey(value);
+}
+
+/**
  * Actions a paired phone may send. Mirrors the `data-remote-action` values in
  * index.html plus the tile actions they fall through to. Deliberately excludes
  * clipboard/share helpers that only make sense on the device showing the UI
@@ -156,7 +187,98 @@ export function parseRemoteMessage(raw) {
         }
         return out;
     }
+    if (msg.type === 'play') {
+        if (!isChannelKey(msg.channelKey)) return null;
+        const out = { v: REMOTE_LINK_VERSION, type: 'play', channelKey: msg.channelKey };
+        if (msg.slotId !== undefined) {
+            if (!isRemoteSlotId(msg.slotId)) return null;
+            out.slotId = msg.slotId;
+        }
+        return out;
+    }
+    if (msg.type === 'favorite') {
+        if (!isChannelKey(msg.channelKey)) return null;
+        return { v: REMOTE_LINK_VERSION, type: 'favorite', channelKey: msg.channelKey };
+    }
+    if (msg.type === 'settings') {
+        const patch = msg.patch;
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return null;
+        const clean = {};
+        for (const [key, value] of Object.entries(patch)) {
+            if (!REMOTE_SETTINGS_KEYS.has(key)) continue;
+            if (value === null || typeof value === 'object' || typeof value === 'undefined') continue;
+            if (typeof value === 'string' && value.length > 64) continue;
+            clean[key] = value;
+        }
+        if (!Object.keys(clean).length) return null;
+        return { v: REMOTE_LINK_VERSION, type: 'settings', patch: clean };
+    }
+    if (msg.type === 'radio') {
+        if (!REMOTE_RADIO_ACTIONS.has(msg.action)) return null;
+        const out = { v: REMOTE_LINK_VERSION, type: 'radio', action: msg.action };
+        if (msg.action === 'volume') {
+            const value = Number(msg.value);
+            if (!Number.isFinite(value)) return null;
+            out.value = Math.max(0, Math.min(1, value));
+        }
+        if (msg.stationKey !== undefined) {
+            if (!isStationKey(msg.stationKey)) return null;
+            out.stationKey = msg.stationKey;
+        }
+        return out;
+    }
     return null;
+}
+
+/** Coerce one library entry (favorite/recent) into the wire shape. */
+export function normalizeLibraryEntry(raw) {
+    const entry = raw && typeof raw === 'object' ? raw : {};
+    return {
+        key: typeof entry.key === 'string' ? entry.key : '',
+        name: typeof entry.name === 'string' ? entry.name : '',
+        logo: typeof entry.logo === 'string' ? entry.logo : '',
+        country: typeof entry.country === 'string'
+            ? entry.country
+            : (typeof entry.countrycode === 'string' ? entry.countrycode : ''),
+        at: Number.isFinite(Number(entry.at)) ? Number(entry.at) : 0
+    };
+}
+
+/** Coerce an allowlisted settings object (drop unknown keys, cap strings). */
+export function normalizeSettings(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const key of REMOTE_SETTINGS_KEYS) {
+        const value = src[key];
+        if (value === undefined || value === null || typeof value === 'object') continue;
+        out[key] = typeof value === 'string' ? value.slice(0, 64) : value;
+    }
+    return out;
+}
+
+/** Coerce the radio block of a snapshot (defensive; older TVs omit it). */
+export function normalizeRadioSnapshot(raw) {
+    const radio = raw && typeof raw === 'object' ? raw : {};
+    const station = radio.station && typeof radio.station === 'object' ? radio.station : null;
+    const volume = Number(radio.volume);
+    return {
+        station: station ? {
+            key: typeof station.key === 'string' ? station.key : '',
+            name: typeof station.name === 'string' ? station.name : '',
+            favicon: typeof station.favicon === 'string' ? station.favicon : '',
+            country: typeof station.country === 'string'
+                ? station.country
+                : (typeof station.countrycode === 'string' ? station.countrycode : '')
+        } : null,
+        playing: radio.playing === true,
+        loading: radio.loading === true,
+        loadPhase: typeof radio.loadPhase === 'string' ? radio.loadPhase : 'idle',
+        muted: radio.muted === true,
+        volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.85,
+        error: typeof radio.error === 'string' ? radio.error : '',
+        favorite: radio.favorite === true,
+        enabled: radio.enabled !== false
+    };
 }
 
 /** Coerce one slot entry of a TV state snapshot into the wire shape. */
@@ -207,6 +329,14 @@ export function parseStateSnapshot(raw) {
         maxScreens: Number.isFinite(Number(snap.maxScreens))
             ? Math.max(1, Math.min(9, Math.round(Number(snap.maxScreens))))
             : 6,
+        favorites: Array.isArray(snap.favorites)
+            ? snap.favorites.map(normalizeLibraryEntry).filter((e) => e.key)
+            : [],
+        recents: Array.isArray(snap.recents)
+            ? snap.recents.map(normalizeLibraryEntry).filter((e) => e.key)
+            : [],
+        settings: normalizeSettings(snap.settings),
+        radio: normalizeRadioSnapshot(snap.radio),
         slots
     };
 }

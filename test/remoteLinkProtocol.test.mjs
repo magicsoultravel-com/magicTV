@@ -69,6 +69,70 @@ test('parseRemoteMessage validates focus/screen/layout/volume', () => {
     assert.equal(parseRemoteMessage({ type: 'volume', value: 'loud' }), null);
 });
 
+test('parseRemoteMessage validates play/favorite/settings/radio (v2)', () => {
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'play', channelKey: 'iptv-org:CNN.us', slotId: 'center' }),
+        { v: 1, type: 'play', channelKey: 'iptv-org:CNN.us', slotId: 'center' }
+    );
+    assert.equal(parseRemoteMessage({ type: 'play', channelKey: 'no-colon' }), null);
+    assert.equal(parseRemoteMessage({ type: 'play', channelKey: 'iptv-org:CNN.us', slotId: 'bogus' }), null);
+    assert.equal(parseRemoteMessage({ type: 'play', channelKey: 'http://evil/x' }), null);
+
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'favorite', channelKey: 'iptv-org:BBC.uk' }),
+        { v: 1, type: 'favorite', channelKey: 'iptv-org:BBC.uk' }
+    );
+
+    // Settings: allowlist only, scalars only, empty-after-clean = reject.
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'settings', patch: { maxScreens: 4, themeId: 'x', bufferSize: 60 } }),
+        { v: 1, type: 'settings', patch: { maxScreens: 4, bufferSize: 60 } }
+    );
+    assert.equal(parseRemoteMessage({ type: 'settings', patch: { themeId: 'x' } }), null);
+    assert.equal(parseRemoteMessage({ type: 'settings', patch: { maxScreens: { nested: 1 } } }), null);
+    assert.equal(parseRemoteMessage({ type: 'settings' }), null);
+
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'radio', action: 'toggle' }),
+        { v: 1, type: 'radio', action: 'toggle' }
+    );
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'radio', action: 'volume', value: 2 }),
+        { v: 1, type: 'radio', action: 'volume', value: 1 }
+    );
+    assert.equal(parseRemoteMessage({ type: 'radio', action: 'volume' }), null);
+    assert.equal(parseRemoteMessage({ type: 'radio', action: 'explode' }), null);
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'radio', action: 'play', stationKey: 'radio-browser:abc-123' }),
+        { v: 1, type: 'radio', action: 'play', stationKey: 'radio-browser:abc-123' }
+    );
+});
+
+test('snapshot v2 carries library/settings/radio defensively', () => {
+    const snap = parseStateSnapshot({
+        slots: {},
+        favorites: [{ key: 'iptv-org:A.us', name: 'A', countrycode: 'US' }, { bad: true }],
+        recents: [{ key: 'iptv-org:B.us', logo: 'l.png' }],
+        settings: { maxScreens: 4, themeId: 'evil', bufferSize: 45 },
+        radio: { playing: true, volume: 0.5, station: { key: 'radio-browser:x', name: 'Jazz' } }
+    });
+    assert.equal(snap.favorites.length, 1);
+    assert.equal(snap.favorites[0].country, 'US');
+    assert.equal(snap.recents.length, 1);
+    assert.equal(snap.settings.maxScreens, 4);
+    assert.equal(snap.settings.bufferSize, 45);
+    assert.equal(snap.settings.themeId, undefined);
+    assert.equal(snap.radio.playing, true);
+    assert.equal(snap.radio.station.name, 'Jazz');
+    assert.equal(snap.radio.volume, 0.5);
+
+    const bare = parseStateSnapshot({ slots: {} });
+    assert.deepEqual(bare.favorites, []);
+    assert.deepEqual(bare.recents, []);
+    assert.equal(bare.radio.station, null);
+    assert.equal(bare.radio.enabled, true);
+});
+
 test('createActionMessage stamps version and optional slot', () => {
     assert.deepEqual(createActionMessage('play'), { v: REMOTE_LINK_VERSION, type: 'action', action: 'play' });
     assert.deepEqual(createActionMessage('play', { slotId: 'center' }),

@@ -824,8 +824,24 @@
                     <!-- Snap page 2 (phone remote role): reserved radio screen.
                          Swipe up on the phone to reach it; controls land here
                          in the radio phase. Hidden outside remote role. -->
-                    <section id="remote-radio-page" aria-label="Radio (coming soon)">
-                        <p class="remote-radio-page__hint">Radio controls land here soon — swipe down for the TV keys.</p>
+                    <section id="remote-radio-page" aria-label="Radio">
+                        <div class="remote-radio-page__now">
+                            <div class="remote-radio-page__station">No station</div>
+                            <div class="remote-radio-page__sub">Paused</div>
+                        </div>
+                        <div class="remote-radio-page__transport">
+                            <button type="button" class="remote-radio-page__down" title="Previous station" aria-label="Previous station">⏮</button>
+                            <button type="button" class="remote-radio-page__toggle" title="Play radio" aria-label="Play or pause radio">▶</button>
+                            <button type="button" class="remote-radio-page__stop" title="Stop radio" aria-label="Stop radio">⏹</button>
+                            <button type="button" class="remote-radio-page__up" title="Next station" aria-label="Next station">⏭</button>
+                            <button type="button" class="remote-radio-page__mute" title="Mute radio" aria-label="Mute radio" aria-pressed="false">🔊</button>
+                            <button type="button" class="remote-radio-page__fav" title="Favorite station" aria-label="Favorite station" aria-pressed="false">★</button>
+                        </div>
+                        <label class="remote-radio-page__vol">
+                            <span>Radio volume</span>
+                            <input type="range" class="remote-radio-page__volume" min="0" max="100" value="85" aria-label="Radio volume">
+                        </label>
+                        <p class="remote-radio-page__hint">Swipe down for the TV keys.</p>
                     </section>
                 </div>
                 <footer id="remote-shell-screens-footer" class="remote-module__footer module-shell__footer remote-shell__footer is-hidden" aria-hidden="true">
@@ -1465,6 +1481,13 @@
         <span class="remote-link-bar__label">Looking for TV…</span>
         <button type="button" class="remote-link-bar__pair">Pair / change TV</button>
     </div>
+    <nav id="remote-tab-bar" class="remote-tab-bar" aria-label="Phone sections">
+        <button type="button" data-phone-tab="remote" aria-pressed="true">Remote</button>
+        <button type="button" data-phone-tab="browse" aria-pressed="false">Browse</button>
+        <button type="button" data-phone-tab="favorites" aria-pressed="false">Favorites</button>
+        <button type="button" data-phone-tab="recents" aria-pressed="false">Recents</button>
+        <button type="button" data-phone-tab="settings" aria-pressed="false">Settings</button>
+    </nav>
 
 
     <button type="button" id="remote-dock-tab" class="remote-dock-tab" aria-expanded="false" aria-controls="remote-dock-sheet" title="Open remote" aria-label="Open remote">
