@@ -51,6 +51,10 @@ import { ResumeSessionModal, collectSessionTiles } from './ui/resumeSessionModal
 import { initHeaderCollapse } from './ui/headerCollapse.js';
 import { UserDataSettings } from './ui/userDataSettings.js';
 import { migratePersistedState } from './storage/stateMigration.js';
+import {
+    currentAppRole, initDisplayLink, initRemoteLink, wakeRemoteLink,
+    setDisplayAppVersion, setRemoteEndpoint
+} from './remoteLink.js';
 
 let appState = {
     countries: [],
@@ -911,6 +915,26 @@ function bindViewTransitionSelect() {
 }
 
 async function init() {
+    // Android shells (docs/ANDROID_REMOTE.md): ?role=display = TV screen,
+    // ?role=remote = phone remote. No role = standalone web app, unchanged.
+    const appRole = currentAppRole();
+    if (appRole) {
+        document.body?.classList.add(`role-${appRole}`);
+        document.documentElement?.classList.add(`role-${appRole}`);
+        if (appRole === 'display') initDisplayLink({ appVersion: 'web' });
+        if (appRole === 'remote') initRemoteLink();
+        // Native shells push their runtime facts (APK version, discovered TV
+        // endpoint) through these hooks; harmless when absent (plain web).
+        window.MagicTvRemoteLink = window.MagicTvRemoteLink || {};
+        if (appRole === 'display') {
+            window.MagicTvRemoteLink.setAppVersion = (v) => setDisplayAppVersion(v);
+        }
+        if (appRole === 'remote') {
+            window.MagicTvRemoteLink.setEndpoint = (h, p) => setRemoteEndpoint(h, p);
+            window.MagicTvRemoteLink.wake = () => wakeRemoteLink();
+        }
+    }
+
     let revealed = false;
     let sessionRepaired = false;
     try {
@@ -1097,8 +1121,14 @@ async function init() {
             await modalDone;
         }
 
-        RemoteModule.restoreOpenIfNeeded();
-        await applyResumeWelcomeShortcut();
+        // Remote role (phone) never restores the local module chrome — the
+        // remote panel is the whole surface and presses go to the TV.
+        if (appRole !== 'remote') {
+            RemoteModule.restoreOpenIfNeeded();
+            await applyResumeWelcomeShortcut();
+        } else {
+            wakeRemoteLink();
+        }
 
         await playSharedDeepLink();
 

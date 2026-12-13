@@ -1,0 +1,121 @@
+/**
+ * App role gating for the Android shells (docs/ANDROID_REMOTE.md).
+ *
+ * The shells load the one shared web app with ?role=display (TV) or
+ * ?role=remote (phone). No role (plain web) = standalone, unchanged.
+ * Rules here are deliberately !important-heavy: module layout code moves
+ * nodes between hosts at runtime, so role hiding must win over module CSS.
+ */
+
+/* ---- display (TV): no remote panel, no dock affordances ---- */
+body.role-display #remote-module-staging,
+body.role-display #remote-dock-tab,
+body.role-display #remote-dock-sheet,
+body.role-display #browser-dock-tab,
+body.role-display #browser-dock-sheet,
+body.role-display #remote-module,
+body.role-display #resume-session-modal {
+    display: none !important;
+}
+
+/* Display keeps the mosaic full-viewport: header stays, catalog body hidden. */
+body.role-display #tv-catalog-body {
+    display: none !important;
+}
+
+body.role-display .tv-content {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+body.role-display #player-slot {
+    height: 100%;
+}
+
+/* ---- remote (phone): remote panel becomes the whole app ---- */
+body.role-remote {
+    overflow: hidden;
+}
+
+body.role-remote .tv-header,
+body.role-remote #player-slot,
+body.role-remote #browser-shell,
+body.role-remote #browser-module,
+body.role-remote #guide-panel,
+body.role-remote #radio-module,
+body.role-remote #resume-session-modal,
+body.role-remote #remote-dock-tab,
+body.role-remote #remote-dock-sheet,
+body.role-remote #browser-dock-tab,
+body.role-remote #browser-dock-sheet,
+body.role-remote #remote-module {
+    display: none !important;
+}
+
+/* The staging host normally holds the remote shell invisibly until a module
+ * layout adopts it; in remote role it IS the visible surface. */
+body.role-remote #remote-module-staging {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    overflow-y: auto;
+    background: var(--tv-bg, #0a0e27);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+body.role-remote #tv-catalog-body {
+    display: block !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+body.role-remote #remote-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+body.role-remote .remote-module__scroll {
+    flex: 1 1 auto;
+    overflow-y: visible;
+}
+
+/* Phone connection bar (static in index.html, driven by js/remoteLink.js).
+ * Only visible in remote role; hidden elsewhere even before JS runs. */
+body:not(.role-remote) #remote-link-bar {
+    display: none !important;
+}
+
+.remote-link-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--tv-border, #2a2e3a);
+    background: var(--tv-bg-secondary, #141829);
+    color: var(--tv-text-secondary, #b3b3b3);
+}
+
+.remote-link-bar.is-connected {
+    color: var(--tv-accent, #00ff88);
+}
+
+.remote-link-bar.is-disconnected {
+    color: var(--tv-secondary, #ff00ff);
+}
+
+.remote-link-bar__pair {
+    margin-left: auto;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}

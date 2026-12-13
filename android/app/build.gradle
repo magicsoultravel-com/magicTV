@@ -1,0 +1,97 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// The web app is the single source of truth: sync it into assets at build
+// time so both APKs always ship the current web build (no fork, no manual
+// copying). Excluded: dev/guide samples and anything not web-facing.
+def webRoot = rootProject.projectDir.parentFile
+def syncWebAssets = tasks.register('syncWebAssets', Sync) {
+    from(webRoot) {
+        include 'index.html', 'popout.html'
+        include 'js/**', 'css/**', 'vendor/**', 'assets/**'
+        exclude '**/*.test.*'
+    }
+    into layout.buildDirectory.dir('generated/webAssets')
+}
+
+android {
+    namespace 'com.magictv.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.magictv.display'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions 'surface'
+    productFlavors {
+        display {
+            dimension 'surface'
+            applicationId 'com.magictv.display'
+        }
+        remote {
+            dimension 'surface'
+            applicationId 'com.magictv.remote'
+            // Android 10 (API 29) support: the remote shell only uses
+            // <=API 29 APIs (guarded fallbacks cover anything newer).
+            // The display flavor stays API 30+ for now.
+            minSdk 29
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        display {
+            assets.srcDirs += [layout.buildDirectory.dir('generated/webAssets')]
+        }
+        remote {
+            assets.srcDirs += [layout.buildDirectory.dir('generated/webAssets')]
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
+}
+
+tasks.matching {
+    it.name ==~ /merge.*Assets/
+        || it.name ==~ /.*assets.*PreBuild.*/
+        || it.name ==~ /generate.*LintReportModel/
+        || it.name ==~ /lintAnalyze.*/
+}.configureEach {
+    dependsOn syncWebAssets
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+}

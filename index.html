@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./css/base.tv.css">
     <link rel="stylesheet" href="./css/tv-landing.css">
     <link rel="stylesheet" href="./css/tv-clock.css">
+    <link rel="stylesheet" href="./css/components/app-roles.css">
 </head>
 <body>
     <div id="boot-screen" class="boot-screen" aria-busy="true" aria-live="polite" aria-label="Loading">
@@ -1454,6 +1455,11 @@
             </div>
         </aside>
     </div>
+    <div id="remote-link-bar" class="remote-link-bar is-hidden" hidden aria-live="polite">
+        <span class="remote-link-bar__label">Looking for TV…</span>
+        <button type="button" class="remote-link-bar__pair">Pair / change TV</button>
+    </div>
+
 
     <button type="button" id="remote-dock-tab" class="remote-dock-tab" aria-expanded="false" aria-controls="remote-dock-sheet" title="Open remote" aria-label="Open remote">
         <span class="remote-dock-tab__brand">magic remote</span>

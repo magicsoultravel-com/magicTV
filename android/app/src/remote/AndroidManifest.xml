@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Remote (phone) flavor: no Leanback entry, no boot receiver, no
+         foreground link service. The main manifest's LAUNCHER activity is
+         the phone launcher entry. Nothing extra to declare here. -->
+</manifest>

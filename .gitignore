@@ -1,4 +1,8 @@
 node_modules/
+android/local.properties
+android/app/build/
+android/build/
+android/.gradle/
 .DS_Store
 *.log
 .env
