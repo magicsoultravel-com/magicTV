@@ -9,7 +9,10 @@ import {
     buildCastLoadAttempts,
     buildMediaInfoOptions,
     formatCastError,
-    resolveHostPlayback
+    resolveHostPlayback,
+    takeoverMessageFor,
+    radioCastContentType,
+    buildRadioMediaInfoOptions
 } from '../js/cast/chromecastManager.js';
 import {
     buildTileHoverHtml,
@@ -310,4 +313,83 @@ test('formatCastError maps load failures to short toasts', () => {
         'Cast load failed — stream may be blocked for Chromecast'
     );
     assert.match(formatCastError(new Error('cancel')), /cancel/i);
+});
+
+test('takeoverMessageFor announces cross-kind takeover only', () => {
+    assert.equal(takeoverMessageFor(null, 'tv'), null);
+    assert.equal(takeoverMessageFor(null, 'radio'), null);
+    assert.equal(takeoverMessageFor({ kind: 'tv', slotId: 'center' }, 'tv'), null);
+    assert.equal(takeoverMessageFor({ kind: 'radio' }, 'radio'), null);
+    assert.equal(takeoverMessageFor({ kind: 'tv', slotId: 'center' }, 'radio'),
+        'Stopped TV cast — started radio');
+    assert.equal(takeoverMessageFor({ kind: 'radio' }, 'tv'),
+        'Stopped radio cast — started TV');
+});
+
+test('radioCastContentType maps audio stream extensions', () => {
+    assert.equal(radioCastContentType('https://x.test/live.aac'), 'audio/aac');
+    assert.equal(radioCastContentType('https://x.test/live.ogg?token=1'), 'audio/ogg');
+    assert.equal(radioCastContentType('https://x.test/live.oga'), 'audio/ogg');
+    assert.equal(radioCastContentType('https://x.test/live.m3u8'), 'application/x-mpegURL');
+    assert.equal(radioCastContentType('https://x.test/live.mp3'), 'audio/mpeg');
+    assert.equal(radioCastContentType('https://x.test/stream'), 'audio/mpeg');
+    assert.equal(radioCastContentType(''), 'audio/mpeg');
+});
+
+test('buildRadioMediaInfoOptions defaults title and trims url', () => {
+    const info = buildRadioMediaInfoOptions('  https://x.test/live.aac  ', 'Jazz FM');
+    assert.equal(info.url, 'https://x.test/live.aac');
+    assert.equal(info.contentType, 'audio/aac');
+    assert.equal(info.title, 'Jazz FM');
+    assert.equal(info.segment, null);
+    assert.equal(buildRadioMediaInfoOptions('https://x.test/a.mp3').title, 'Radio');
+});
+
+test('unified cast core is the single CastContext owner', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const core = readFileSync(join(root, 'js/cast/chromecastManager.js'), 'utf8');
+    const adapter = readFileSync(join(root, 'js/radio/radioCast.js'), 'utf8');
+
+    // Core owns the singleton exactly once; adapter must not touch it directly.
+    assert.equal((core.match(/CastContext\.getInstance\(\)/g) || []).length, 1);
+    assert.equal((core.match(/setOptions\(/g) || []).length, 1);
+    assert.equal((core.match(/new cast\.framework\.RemotePlayer\(/g) || []).length, 1);
+    assert.doesNotMatch(adapter, /CastContext\.getInstance|setOptions\(|new cast\.framework\.RemotePlayer/);
+    assert.match(adapter, /ChromecastManager\.startRadioCast/);
+    assert.match(adapter, /ChromecastManager\.isRadioCasting\(\)/);
+
+    // Legacy per-surface cast events are gone; both surfaces share one event.
+    for (const src of [core, adapter]) {
+        assert.doesNotMatch(src, /tv:cast_state_changed|tv:cast_volume_changed|tv:cast_host_toggled|radio:cast_state_changed|radio:cast_session_sync/);
+    }
+    assert.match(core, /'cast:state_changed'/);
+    assert.match(core, /'cast:host_toggled'/);
+});
+
+test('cast event consumers listen to the unified namespace', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const multiView = readFileSync(join(root, 'js/multiView.js'), 'utf8');
+    const radioModule = readFileSync(join(root, 'js/ui/radioModule.js'), 'utf8');
+    const playerChrome = readFileSync(join(root, 'js/ui/playerChrome.js'), 'utf8');
+
+    assert.match(multiView, /addEventListener\('cast:state_changed'/);
+    assert.match(multiView, /addEventListener\('cast:host_toggled'/);
+    assert.match(radioModule, /addEventListener\('cast:state_changed'/);
+    assert.match(playerChrome, /addEventListener\('cast:state_changed'/);
+    for (const src of [multiView, radioModule, playerChrome]) {
+        assert.doesNotMatch(src, /tv:cast_|radio:cast_/);
+    }
+});
+
+test('radio cast queries are ownership-scoped (station click / close safe)', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const adapter = readFileSync(join(root, 'js/radio/radioCast.js'), 'utf8');
+    const player = readFileSync(join(root, 'js/radio/radioPlayer.js'), 'utf8');
+
+    // isCasting means "radio owns", so the playStation reload path and the
+    // stop-on-close path can never fire during a TV-owned cast.
+    assert.match(adapter, /isCasting\(\) \{[^}]*isRadioCasting\(\)/s);
+    assert.match(adapter, /stopAll\(\)[^}]*stopRadioCast/);
+    assert.match(player, /if \(RadioCast\.isCasting\(\)\) \{[\s\S]*?castStation/);
+    assert.match(player, /if \(RadioCast\.isCasting\(\)\) \{[\s\S]*?stopAll/);
 });

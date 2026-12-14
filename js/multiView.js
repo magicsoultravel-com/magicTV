@@ -212,8 +212,8 @@ export const MultiView = {
         this.mountAll();
         this.bindUi();
         ChromecastManager.init(this).catch(() => {});
-        window.addEventListener('tv:cast_state_changed', () => this.scheduleRefreshTiles());
-        window.addEventListener('tv:cast_host_toggled', () => this.scheduleRefreshTiles());
+        window.addEventListener('cast:state_changed', () => this.scheduleRefreshTiles());
+        window.addEventListener('cast:host_toggled', () => this.scheduleRefreshTiles());
         window.addEventListener('tv:mosaic_watch_chrome_changed', () => {
             this.ensureWatchChromeTick();
             this.updateWatchChromeOnly();

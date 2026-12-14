@@ -1,7 +1,17 @@
 /**
- * Single global Chromecast session for magicTV.
- * One active cast slot at a time; browser is the remote control.
+ * Single owner of the page-wide Chromecast session for magicTV.
+ *
+ * `CastContext` is a singleton: one session, one receiver, per tab. TV tiles
+ * and radio both cast through here — the manager tracks a single owner
+ * ({ kind: 'tv', slotId } | { kind: 'radio' } | null) so the two surfaces
+ * can never both believe they are casting. Starting one while the other owns
+ * the session is an explicit, announced takeover (handled by callers via
+ * `takeoverMessageFor` before they mutate anything).
+ *
+ * Events: `cast:state_changed` (owner/session/volume/playing snapshot) and
+ * `cast:host_toggled`. Run `node` tests in test/castControls.test.mjs.
  */
+import { showAppToast } from '../ui/toast.js';
 
 const CAST_STATE_KEY = 'magicTV:castState';
 const HOST_AUDIO_KEY = 'magicTV:castHostAudio';
@@ -22,7 +32,12 @@ let remotePlayer = null;
 /** @type {cast.framework.RemotePlayerController | null} */
 let remotePlayerController = null;
 
-let castActiveSlotId = null;
+/** @type {{ kind: 'tv', slotId: string } | { kind: 'radio' } | null} */
+let castOwner = null;
+let castActiveSlotId = null; // mirror of castOwner.slotId when kind === 'tv'
+let castDeviceName = null;
+let ownerGeneration = 0;
+let internalSessionEnd = false;
 let hostAudioEnabled = false;
 let hostVideoEnabled = false;
 let castPlaying = true;
@@ -72,21 +87,53 @@ function clearCastPersistedState() {
     try { localStorage.removeItem(CAST_STATE_KEY); } catch { /* ignore */ }
 }
 
+/**
+ * Toast text for an explicit takeover, or null when no takeover is needed.
+ * Pure so tests can pin the copy and the trigger condition.
+ * @param {{ kind: string, slotId?: string } | null} owner
+ * @param {'tv'|'radio'} nextKind
+ * @returns {string | null}
+ */
+export function takeoverMessageFor(owner, nextKind) {
+    if (!owner) return null;
+    if (owner.kind === nextKind) return null;
+    return owner.kind === 'tv'
+        ? 'Stopped TV cast — started radio'
+        : 'Stopped radio cast — started TV';
+}
+
+/** Snapshot for the unified cast event. */
+export function buildCastStateSnapshot() {
+    return {
+        owner: castOwner ? { ...castOwner } : null,
+        isCasting: ChromecastManager.isCasting(),
+        isTvCasting: ChromecastManager.isTvCasting(),
+        isRadioCasting: ChromecastManager.isRadioCasting(),
+        castActiveSlotId,
+        deviceName: castDeviceName,
+        hostAudioEnabled,
+        hostVideoEnabled,
+        volume: castVolume,
+        muted: castMuted,
+        playing: castPlaying
+    };
+}
+
 function emitCastStateChanged() {
-    window.dispatchEvent(new CustomEvent('tv:cast_state_changed', {
-        detail: {
-            castActiveSlotId,
-            isCasting: ChromecastManager.isCasting(),
-            hostAudioEnabled,
-            hostVideoEnabled
-        }
+    window.dispatchEvent(new CustomEvent('cast:state_changed', {
+        detail: buildCastStateSnapshot()
     }));
 }
 
 function emitHostToggled() {
-    window.dispatchEvent(new CustomEvent('tv:cast_host_toggled', {
+    window.dispatchEvent(new CustomEvent('cast:host_toggled', {
         detail: { hostAudioEnabled, hostVideoEnabled }
     }));
+}
+
+/** Volume/mute rides the unified state event (snapshot carries the levels). */
+function emitCastVolumeChanged() {
+    emitCastStateChanged();
 }
 
 /** Receiver is playing only for PLAYING/BUFFERING/LOADING — IDLE/no media is not playing. */
@@ -185,6 +232,27 @@ function getSession() {
     return castContext?.getCurrentSession?.() || null;
 }
 
+function readDeviceName() {
+    try {
+        return getSession()?.getCastDevice?.()?.friendlyName || null;
+    } catch { return null; }
+}
+
+/** Hand ownership to `next`; bumps the generation so stale async work aborts. */
+function claimOwnership(next) {
+    castOwner = next;
+    castActiveSlotId = next?.kind === 'tv' ? next.slotId : null;
+    ownerGeneration += 1;
+    castDeviceName = null;
+}
+
+function clearOwnership() {
+    castOwner = null;
+    castActiveSlotId = null;
+    castDeviceName = null;
+    ownerGeneration += 1;
+}
+
 function loadCastSdk() {
     if (sdkInitPromise) return sdkInitPromise;
     sdkInitPromise = new Promise((resolve, reject) => {
@@ -225,9 +293,7 @@ function setupRemotePlayer() {
         castPlaying = nextPlaying;
         castMuted = remotePlayer?.isMuted === true;
         castVolume = typeof remotePlayer?.volumeLevel === 'number' ? remotePlayer.volumeLevel : castVolume;
-        window.dispatchEvent(new CustomEvent('tv:cast_volume_changed', {
-            detail: { volume: castVolume, muted: castMuted, playing: castPlaying }
-        }));
+        emitCastVolumeChanged();
         if (playingChanged) emitCastStateChanged();
     };
 
@@ -258,8 +324,10 @@ function bindCastContextListeners() {
             const state = event.sessionState;
             if (state === cast.framework.SessionState.SESSION_ENDED
                 || state === cast.framework.SessionState.SESSION_START_FAILED) {
+                if (internalSessionEnd) return; // our own takeover/stop already handled it
                 ChromecastManager._onSessionEnded();
             } else if (state === cast.framework.SessionState.SESSION_STARTED) {
+                castDeviceName = readDeviceName();
                 emitCastStateChanged();
             }
         }
@@ -282,8 +350,37 @@ export function buildMediaInfoOptions(channel, opts = {}) {
     };
 }
 
+/** Radio stream content types (ported from the old radioCast adapter). */
+export function radioCastContentType(url) {
+    const path = String(url || '').split('?')[0].toLowerCase();
+    if (path.endsWith('.aac')) return 'audio/aac';
+    if (path.endsWith('.ogg') || path.endsWith('.oga')) return 'audio/ogg';
+    if (path.endsWith('.m3u8')) return CONTENT_TYPE_XMPEG;
+    return 'audio/mpeg';
+}
+
+/**
+ * Plain-object media description for buildMediaInfo / pure tests.
+ * @param {string} url
+ * @param {string} [name]
+ */
+export function buildRadioMediaInfoOptions(url, name = '') {
+    const trimmed = String(url || '').trim();
+    return {
+        url: trimmed,
+        contentType: radioCastContentType(trimmed),
+        segment: null,
+        title: name || 'Radio',
+        logo: ''
+    };
+}
+
 function buildMediaInfo(channel, opts = {}) {
-    const info = buildMediaInfoOptions(channel, opts);
+    const isRadioInfo = channel && typeof channel === 'object'
+        && 'contentType' in channel && 'url' in channel && !('url_resolved' in channel);
+    const info = isRadioInfo
+        ? buildRadioMediaInfoOptions(channel.url, channel.title || channel.name)
+        : buildMediaInfoOptions(channel, opts);
     const mediaInfo = new chrome.cast.media.MediaInfo(info.url, info.contentType);
     mediaInfo.streamType = chrome.cast.media.StreamType.LIVE;
     mediaInfo.hlsSegmentFormat = undefined;
@@ -404,10 +501,13 @@ async function loadMediaOnSession(session, channel) {
 }
 
 async function abortFailedCast(slotId) {
-    ChromecastManager._onSessionEnded(slotId);
+    internalSessionEnd = true;
     try {
         castContext?.endCurrentSession?.(true);
-    } catch { /* ignore */ }
+    } catch { /* ignore */ } finally {
+        internalSessionEnd = false;
+    }
+    ChromecastManager._onSessionEnded(slotId);
 }
 
 function getLocalPlayer(slotId) {
@@ -497,15 +597,42 @@ export const ChromecastManager = {
         return this.ensureSdk().then(() => this.tryRestoreSession()).catch(() => {});
     },
 
+    /**
+     * Entry point for the radio adapter (which has no MultiView): ensure the
+     * SDK/context exist without restoring a TV slot.
+     */
+    async ensureReady() {
+        await this.ensureSdk();
+    },
+
+    /**
+     * End the current session (whatever it is) through the one path that
+     * restores local players consistently. Used by takeovers and stops.
+     */
+    async endSession() {
+        internalSessionEnd = true;
+        try {
+            await castContext?.endCurrentSession?.(true);
+        } catch { /* ignore */ } finally {
+            internalSessionEnd = false;
+        }
+        this._onSessionEnded();
+    },
+
     async ensureSdk() {
         await loadCastSdk();
         if (!window.cast?.framework) throw new Error('Cast framework missing');
         castContext = cast.framework.CastContext.getInstance();
-        castContext.setOptions({
-            receiverApplicationId: chrome.cast?.media?.DEFAULT_MEDIA_RECEIVER_APP_ID || DEFAULT_RECEIVER_APP_ID,
-            autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
-            androidReceiverCompatible: true
-        });
+        // setOptions may only run once per CastContext, and the singleton is
+        // shared with any other code that grabbed it — never re-run it.
+        if (!castContext._magicTvOptionsSet) {
+            castContext.setOptions({
+                receiverApplicationId: chrome.cast?.media?.DEFAULT_MEDIA_RECEIVER_APP_ID || DEFAULT_RECEIVER_APP_ID,
+                autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+                androidReceiverCompatible: true
+            });
+            castContext._magicTvOptionsSet = true;
+        }
         setupRemotePlayer();
         bindCastContextListeners();
     },
@@ -515,14 +642,14 @@ export const ChromecastManager = {
         const session = getSession();
         if (!session) {
             if (persisted?.castActiveSlotId) clearCastPersistedState();
-            castActiveSlotId = null;
+            clearOwnership();
             currentChannel = null;
             emitCastStateChanged();
             return;
         }
 
         if (persisted?.castActiveSlotId) {
-            castActiveSlotId = persisted.castActiveSlotId;
+            claimOwnership({ kind: 'tv', slotId: persisted.castActiveSlotId });
             if (persisted.castChannelUrl) {
                 currentChannel = {
                     url_resolved: persisted.castChannelUrl,
@@ -533,12 +660,32 @@ export const ChromecastManager = {
         }
     },
 
+    /** Current cast owner, or null when nothing is casting. */
+    getOwner() {
+        return castOwner && getSession() ? { ...castOwner } : null;
+    },
+
+    /** True when *some* cast session is active (either kind). */
     isCasting() {
-        return Boolean(getSession() && castActiveSlotId);
+        return Boolean(getSession() && castOwner);
+    },
+
+    /** True only when a TV tile owns the session. */
+    isTvCasting() {
+        return Boolean(getSession() && castOwner?.kind === 'tv');
+    },
+
+    /** True only when radio owns the session. */
+    isRadioCasting() {
+        return Boolean(getSession() && castOwner?.kind === 'radio');
     },
 
     getActiveSlot() {
-        return this.isCasting() ? castActiveSlotId : null;
+        return this.isTvCasting() ? castActiveSlotId : null;
+    },
+
+    getDeviceName() {
+        return castDeviceName;
     },
 
     getHostAudio() {
@@ -554,7 +701,7 @@ export const ChromecastManager = {
         return Boolean(
             slotId
             && castActiveSlotId === slotId
-            && this.isCasting()
+            && this.isTvCasting()
             && hostAudioEnabled
             && !hostVideoEnabled
         );
@@ -574,6 +721,63 @@ export const ChromecastManager = {
 
     getCurrentChannel() {
         return currentChannel;
+    },
+
+    /**
+     * Start (or retune) a radio cast. Explicit takeover from a TV cast is
+     * announced; a retune while radio already owns the session just reloads.
+     * Throws on cancel/failure (message already toast-friendly).
+     */
+    async startRadioCast(url, name = '') {
+        await this.ensureSdk();
+        const stationUrl = String(url || '').trim();
+        if (!stationUrl) throw new Error('No station URL to cast.');
+        if (!isAbsoluteHttpUrl(stationUrl)) {
+            throw new Error('Stream unreachable by Cast device');
+        }
+
+        const alreadyRadio = castOwner?.kind === 'radio' && Boolean(getSession());
+        if (!alreadyRadio && castOwner && getSession()) {
+            const takeover = takeoverMessageFor(castOwner, 'radio');
+            await this.endSession();
+            if (takeover) showAppToast(takeover);
+        }
+
+        if (!alreadyRadio) claimOwnership({ kind: 'radio' });
+        const generation = ownerGeneration;
+        currentChannel = { url, url_resolved: stationUrl, name: name || 'Radio' };
+
+        try {
+            let session = getSession();
+            if (!session) {
+                await castContext.requestSession();
+                session = getSession();
+            }
+            if (!session) throw new Error('Cast session not started.');
+            const info = buildRadioMediaInfoOptions(stationUrl, name);
+            const mediaInfo = buildMediaInfo(info);
+            const request = new chrome.cast.media.LoadRequest(mediaInfo);
+            request.autoplay = true;
+            await session.loadMedia(request);
+        } catch (err) {
+            const cancelCode = chrome.cast?.ErrorCode?.CANCEL;
+            const cancelled = err === cancelCode || err?.code === cancelCode
+                || /cancel/i.test(String(err?.message || err || ''));
+            if (generation === ownerGeneration && !alreadyRadio) {
+                await abortFailedCast(null);
+            }
+            throw new Error(cancelled ? 'Cast cancelled' : 'Could not load stream on cast device.');
+        }
+        if (generation !== ownerGeneration) return; // superseded mid-load
+        castDeviceName = readDeviceName();
+        syncLocalCastFlagsFromRemote();
+        emitCastStateChanged();
+    },
+
+    /** Stop a radio-owned cast; a TV-owned session is left untouched. */
+    async stopRadioCast() {
+        if (castOwner?.kind !== 'radio') return;
+        await this.endSession();
     },
 
     setHostAudio(enabled) {
@@ -609,18 +813,23 @@ export const ChromecastManager = {
         }
 
         const existing = getSession();
-        const sameSlot = castActiveSlotId === slotId && existing;
+        const sameSlot = castOwner?.kind === 'tv' && castActiveSlotId === slotId && existing;
 
         if (sameSlot) {
             await this.stopCast();
             return;
         }
 
-        if (!castActiveSlotId || castActiveSlotId !== slotId) {
-            snapshotLocalPlayer(slotId);
+        // Explicit takeover from radio (or another TV slot): end first, announce.
+        const takeover = takeoverMessageFor(castOwner, 'tv');
+        if (existing && castOwner) {
+            await this.endSession();
+            if (takeover) showAppToast(takeover);
         }
 
-        castActiveSlotId = slotId;
+        snapshotLocalPlayer(slotId);
+        claimOwnership({ kind: 'tv', slotId });
+        const generation = ownerGeneration;
         currentChannel = channel;
 
         try {
@@ -632,9 +841,11 @@ export const ChromecastManager = {
             if (!session) throw new Error('No cast session');
             await loadMediaOnSession(session, channel);
         } catch (err) {
-            await abortFailedCast(slotId);
+            if (generation === ownerGeneration) await abortFailedCast(slotId);
             throw err;
         }
+        if (generation !== ownerGeneration) return; // superseded mid-load
+        castDeviceName = readDeviceName();
 
         applyHostPlaybackState(slotId);
         saveCastPersistedState();
@@ -643,7 +854,7 @@ export const ChromecastManager = {
 
     async loadMedia(channel) {
         const session = getSession();
-        if (!session || !castActiveSlotId) return;
+        if (!session || !this.isTvCasting()) return;
         currentChannel = channel;
         try {
             await loadMediaOnSession(session, channel);
@@ -658,6 +869,7 @@ export const ChromecastManager = {
     },
 
     play() {
+        if (!this.isTvCasting()) return; // radio transport goes through the adapter
         const media = getMedia();
         const channel = currentChannel
             || multiViewRef?.slots?.[castActiveSlotId]?.player?.channel
@@ -676,6 +888,7 @@ export const ChromecastManager = {
     },
 
     pause() {
+        if (!this.isTvCasting()) return;
         const media = getMedia();
         if (remotePlayerController && remotePlayer && !remotePlayer.isPaused) {
             remotePlayerController.playOrPause();
@@ -692,6 +905,7 @@ export const ChromecastManager = {
     },
 
     stopMedia() {
+        if (!this.isTvCasting()) return;
         const media = getMedia();
         if (remotePlayerController?.stop) {
             remotePlayerController.stop();
@@ -703,11 +917,7 @@ export const ChromecastManager = {
     },
 
     async stopCast() {
-        const slotId = castActiveSlotId;
-        try {
-            castContext?.endCurrentSession?.(true);
-        } catch { /* ignore */ }
-        ChromecastManager._onSessionEnded(slotId);
+        await this.endSession();
     },
 
     stop() {
@@ -721,10 +931,7 @@ export const ChromecastManager = {
         remotePlayerController.setVolumeLevel();
         castVolume = clamped;
         castMuted = clamped === 0;
-        window.dispatchEvent(new CustomEvent('tv:cast_volume_changed', {
-            detail: { volume: castVolume, muted: castMuted, playing: castPlaying }
-        }));
-        emitCastStateChanged();
+        emitCastVolumeChanged();
     },
 
     adjustVolume(delta) {
@@ -740,9 +947,7 @@ export const ChromecastManager = {
             remotePlayerController.muteOrUnmute();
         }
         castMuted = next;
-        window.dispatchEvent(new CustomEvent('tv:cast_volume_changed', {
-            detail: { volume: castVolume, muted: castMuted, playing: castPlaying }
-        }));
+        emitCastVolumeChanged();
     },
 
     toggleCastMute() {
@@ -750,13 +955,14 @@ export const ChromecastManager = {
     },
 
     _onSessionEnded(restoreSlotId = castActiveSlotId) {
-        const slot = restoreSlotId || castActiveSlotId;
-        if (!slot && !castActiveSlotId) return;
-        castActiveSlotId = null;
+        const wasTv = castOwner?.kind === 'tv';
+        const slot = restoreSlotId || (wasTv ? castActiveSlotId : null);
+        const hadOwner = Boolean(castOwner);
+        clearOwnership();
         currentChannel = null;
         castPlaying = false;
         clearCastPersistedState();
         if (slot) restoreLocalPlayer(slot);
-        emitCastStateChanged();
+        if (hadOwner) emitCastStateChanged();
     }
 };

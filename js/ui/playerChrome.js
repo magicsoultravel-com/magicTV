@@ -40,7 +40,7 @@ export const PlayerChrome = {
                 syncVolumeDial();
             });
         }
-        window.addEventListener('tv:cast_volume_changed', () => {
+        window.addEventListener('cast:state_changed', () => {
             MultiView.scheduleRefreshTiles?.();
             syncVolumeDial();
         });

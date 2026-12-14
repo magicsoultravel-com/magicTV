@@ -493,8 +493,9 @@ function bindOnce() {
     });
 
     window.addEventListener('radio:state_changed', () => syncTransportUi());
-    window.addEventListener('radio:cast_state_changed', () => syncTransportUi());
-    window.addEventListener('radio:cast_session_sync', () => {
+    // Unified cast core: one event for TV and radio sessions. syncCastLocal
+    // is ownership-scoped, so a TV cast/session-end cannot suppress radio.
+    window.addEventListener('cast:state_changed', () => {
         RadioPlayer.syncCastLocal();
         syncTransportUi();
     });

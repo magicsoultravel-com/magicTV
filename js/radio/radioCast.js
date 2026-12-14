@@ -1,126 +1,36 @@
 /**
- * Radio Google Cast — Default Media Receiver + host-audio dual path.
- * Shares the browser Cast session world with TV ChromecastManager.
+ * Radio Google Cast — thin adapter over the unified cast core.
+ *
+ * The core (`js/cast/chromecastManager.js`) owns the one CastContext, the one
+ * RemotePlayer, and session ownership ({kind:'tv'} | {kind:'radio'} | null).
+ * This adapter only maps radio state (host-audio pref) onto core calls and
+ * answers ownership-scoped queries, so `RadioCast.isCasting()` means "radio
+ * owns the session" — never "some cast is active". That scoping is what
+ * keeps radio station clicks / module close from disturbing a TV cast.
  */
+import { ChromecastManager, buildCastStateSnapshot } from '../cast/chromecastManager.js';
 import { loadRadioState, patchRadioState } from './radioState.js';
 
-const CAST_SDK_TIMEOUT_MS = 4000;
-
-async function loadCastSdk() {
-    const deadline = Date.now() + CAST_SDK_TIMEOUT_MS;
-    while (Date.now() < deadline) {
-        if (typeof window !== 'undefined' && window.cast?.framework && window.chrome?.cast) {
-            return window.cast.framework;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error('Google Cast SDK unavailable');
-}
-
-function contentTypeForUrl(url) {
-    const path = String(url || '').split('?')[0].toLowerCase();
-    if (path.endsWith('.aac')) return 'audio/aac';
-    if (path.endsWith('.ogg') || path.endsWith('.oga')) return 'audio/ogg';
-    if (path.endsWith('.m3u8')) return 'application/x-mpegURL';
-    return 'audio/mpeg';
-}
-
-function dispatchChanged() {
-    window.dispatchEvent(new CustomEvent('radio:cast_state_changed'));
-}
-
 export const RadioCast = {
-    context: null,
-    session: null,
-    castDeviceName: null,
-    available: false,
-    casting: false,
-    initPromise: null,
     hostAudioEnabled: loadRadioState().castHostAudio === true,
-    castVolume: 1,
-    castMuted: false,
-    castPlaying: true,
-    remotePlayer: null,
-    remotePlayerController: null,
+    initPromise: null,
 
+    /** Ensure the cast SDK/context exist (core-owned; no TV-slot restore). */
     async init() {
-        if (this.available) return;
         if (this.initPromise) return this.initPromise;
-        this.initPromise = this.initSdk().finally(() => {
-            this.initPromise = null;
-        });
+        this.initPromise = ChromecastManager.ensureReady()
+            .catch((e) => { console.warn('Radio Cast init failed:', e); })
+            .finally(() => { this.initPromise = null; });
         return this.initPromise;
     },
 
-    async initSdk() {
-        try {
-            await loadCastSdk();
-            this.available = true;
-
-            const context = window.cast.framework.CastContext.getInstance();
-            context.setOptions({
-                receiverApplicationId: window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
-                autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
-            });
-            this.context = context;
-
-            context.addEventListener(
-                window.cast.framework.CastContextEventType.SESSION_STATE_CHANGED,
-                () => this.syncFromContext()
-            );
-
-            this.bindRemotePlayer();
-            this.dispatchChanged();
-        } catch (e) {
-            console.warn('Radio Cast init failed:', e);
-        }
-    },
-
-    bindRemotePlayer() {
-        if (!window.cast?.framework || this.remotePlayer) return;
-        this.remotePlayer = new cast.framework.RemotePlayer();
-        this.remotePlayerController = new cast.framework.RemotePlayerController(this.remotePlayer);
-        this.remotePlayerController.addEventListener(
-            cast.framework.RemotePlayerEventType.ANY_CHANGE,
-            () => {
-                if (typeof this.remotePlayer.volumeLevel === 'number') {
-                    this.castVolume = this.remotePlayer.volumeLevel;
-                }
-                this.castMuted = this.remotePlayer.isMuted === true;
-                this.castPlaying = this.remotePlayer.isPaused !== true;
-                this.dispatchChanged();
-            }
-        );
-    },
-
-    syncFromContext() {
-        if (!this.context) return;
-        this.session = this.context.getCurrentSession();
-        this.castDeviceName = this.session?.getCastDevice()?.friendlyName || null;
-        this.casting = !!this.session;
-        this.dispatchChanged();
-        // Notify player to sync local suppress
-        window.dispatchEvent(new CustomEvent('radio:cast_session_sync'));
-    },
-
-    dispatchChanged() {
-        dispatchChanged();
-    },
-
-    getStatus() {
-        return {
-            available: this.available,
-            casting: this.casting,
-            deviceName: this.castDeviceName,
-            hostAudio: this.hostAudioEnabled,
-            volume: this.castVolume,
-            muted: this.castMuted,
-            playing: this.castPlaying
-        };
-    },
-
+    /** True only when radio owns the cast session. */
     isCasting() {
-        return this.casting === true;
+        return ChromecastManager.isRadioCasting();
+    },
+
+    getDeviceName() {
+        return ChromecastManager.getDeviceName();
     },
 
     getHostAudio() {
@@ -130,8 +40,9 @@ export const RadioCast = {
     setHostAudio(enabled) {
         this.hostAudioEnabled = enabled === true;
         patchRadioState({ castHostAudio: this.hostAudioEnabled });
-        this.dispatchChanged();
-        window.dispatchEvent(new CustomEvent('radio:cast_session_sync'));
+        window.dispatchEvent(new CustomEvent('cast:state_changed', {
+            detail: buildCastStateSnapshot()
+        }));
         return this.hostAudioEnabled;
     },
 
@@ -140,104 +51,39 @@ export const RadioCast = {
     },
 
     getCastVolume() {
-        return this.castVolume;
+        return ChromecastManager.getCastVolume();
     },
 
     isCastMuted() {
-        return this.castMuted === true;
+        return ChromecastManager.isCastMuted();
     },
 
     isCastPlaying() {
-        return this.castPlaying === true;
+        return ChromecastManager.isRadioCasting() && ChromecastManager.isCastPlaying();
     },
 
     setCastVolume(level) {
-        const clamped = Math.min(1, Math.max(0, Number(level) || 0));
-        this.castVolume = clamped;
-        if (this.remotePlayer && this.remotePlayerController) {
-            this.remotePlayer.volumeLevel = clamped;
-            this.remotePlayerController.setVolumeLevel();
-        }
-        this.dispatchChanged();
+        if (!this.isCasting()) return;
+        ChromecastManager.setVolume(level);
     },
 
     adjustCastVolume(delta) {
-        this.setCastVolume((this.castVolume || 0) + delta);
+        if (!this.isCasting()) return;
+        ChromecastManager.adjustVolume(delta);
     },
 
     toggleCastMute() {
-        if (!this.remotePlayerController) return;
-        this.remotePlayerController.muteOrUnmute();
+        if (!this.isCasting()) return;
+        ChromecastManager.toggleCastMute();
     },
 
+    /** Start/retune a radio cast through the core (announced takeover from TV). */
     async castStation(url, name) {
-        if (!this.available) await this.init();
-        if (!this.available || !this.context) {
-            throw new Error('Google Cast is not available in this browser.');
-        }
-        if (!url) throw new Error('No station URL to cast.');
-
-        // End any existing session (TV or prior radio) so radio takes over
-        try {
-            if (this.context.getCurrentSession()) {
-                await this.context.endCurrentSession(true);
-            }
-        } catch { /* ignore */ }
-
-        try {
-            await this.context.requestSession();
-        } catch (err) {
-            const cancelCode = window.chrome?.cast?.ErrorCode?.CANCEL;
-            if (err === cancelCode || err?.code === cancelCode) {
-                throw new Error('Cast cancelled');
-            }
-            throw new Error('Could not start cast session.');
-        }
-
-        const session = this.context.getCurrentSession();
-        if (!session) throw new Error('Cast session not started.');
-
-        this.session = session;
-        this.castDeviceName = session.getCastDevice()?.friendlyName || null;
-        this.casting = true;
-        this.dispatchChanged();
-
-        const media = new window.chrome.cast.media.MediaInfo(url, contentTypeForUrl(url));
-        media.streamType = window.chrome.cast.media.StreamType.LIVE;
-        const meta = new window.chrome.cast.media.GenericMediaMetadata();
-        meta.metadataType = window.chrome.cast.media.MetadataType.GENERIC;
-        meta.title = name || 'Radio';
-        media.metadata = meta;
-
-        const request = new window.chrome.cast.media.LoadRequest(media);
-        request.autoplay = true;
-
-        try {
-            await session.loadMedia(request);
-        } catch (err) {
-            const cancelCode = window.chrome?.cast?.ErrorCode?.CANCEL;
-            if (err === cancelCode || err?.code === cancelCode) {
-                throw new Error('Cast cancelled');
-            }
-            throw new Error('Could not load stream on cast device.');
-        }
-
-        this.casting = true;
-        this.bindRemotePlayer();
-        this.dispatchChanged();
-        window.dispatchEvent(new CustomEvent('radio:cast_session_sync'));
+        await ChromecastManager.startRadioCast(url, name);
     },
 
+    /** Stop the cast only when radio owns it; a TV cast is left alone. */
     async stopAll() {
-        if (this.context) {
-            try {
-                await this.context.endCurrentSession(true);
-            } catch { /* ignore */ }
-        }
-        this.session = null;
-        this.castDeviceName = null;
-        this.casting = false;
-        this.dispatchChanged();
-        window.dispatchEvent(new CustomEvent('radio:cast_session_sync'));
+        await ChromecastManager.stopRadioCast();
     }
 };
