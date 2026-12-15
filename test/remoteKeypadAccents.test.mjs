@@ -223,6 +223,27 @@ test('every key is pinned to its designed slot, so hiding one leaves a hole', ()
     assert.match(html, /id="remote-volume-split"/, 'volume keeps the last full-width row');
 });
 
+test('collapsed screen strip hides corner controls entirely (universal)', () => {
+    // player.css is the shared strip stylesheet (web + both APKs).
+    const css = readFileSync(join(root, 'css/components/player.css'), 'utf8');
+    assert.match(
+        css,
+        /\.remote-panel__footer-screens:not\(\.is-screens-expanded\) \.tv-controls__screen-remove,[\s\S]*?\.tv-controls__screen-action\s*\{[^}]*display:\s*none\s*!important/s,
+        'collapsed strip must display:none the remove × and screen-actions'
+    );
+    // Hover/focus reveal must be scoped to expanded mode only.
+    assert.match(
+        css,
+        /\.remote-panel__footer-screens\.is-screens-expanded \.tv-controls__screen-btn:hover \.tv-controls__screen-remove/s,
+        'hover reveal stays available once expanded'
+    );
+    assert.doesNotMatch(
+        css,
+        /^\.tv-controls__screen-btn:hover \.tv-controls__screen-remove/m,
+        'unscoped hover reveal must not resurrect controls while collapsed'
+    );
+});
+
 test('keypad tracks are capped at key size and the tray cells stay centred', () => {
     const css = readCssWithImports(join(root, 'css/components/remote.css'));
     // Natural pad width, and the dialog floor derived from it (one source of truth).

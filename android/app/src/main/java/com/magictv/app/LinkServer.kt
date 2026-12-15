@@ -24,13 +24,15 @@ import java.util.concurrent.LinkedBlockingQueue
  *
  * Hand-rolled on ServerSocket (no third-party server dependency). One
  * thread per connection from a small pool; actions are serialized onto the
- * WebView thread by MainActivity via [actionHandler], which must report
- * back through [pendingResult] — see MainActivity.handleActionFromServer.
+ * WebView thread by MainActivity via [actionHandler], which reports back
+ * through per-request lanes ([completeAction]) keyed by request id.
+ * Bodies carrying `"async":true` (slow ops: play/rotate/swap) are accepted
+ * with 202 immediately; the authoritative snapshot follows via long-poll.
  */
 class LinkServer(
     private val assets: AssetManager,
     private val pairing: PairingStore,
-    private val actionHandler: (rawBody: String) -> Unit,
+    private val actionHandler: (rawBody: String, requestId: String) -> Unit,
     private val snapshotProvider: () -> String,
     private val seqProvider: () -> Int,
     private val onStateChanged: (listener: () -> Unit) -> Unit
@@ -40,8 +42,18 @@ class LinkServer(
     private val pool = Executors.newFixedThreadPool(4)
     private val waiters = CopyOnWriteArrayList<Waiter>()
 
-    /** Result of the in-flight /action, filled by the WebView round-trip. */
-    @Volatile var pendingResult: Pair<Boolean, String>? = null
+    /**
+     * Per-request result lanes (replaces the single shared pendingResult,
+     * which raced when two presses overlapped). Keys are request ids
+     * generated here and echoed back through the JS bridge.
+     */
+    private val lanes = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<Pair<Boolean, String>>>()
+    private val laneSeq = java.util.concurrent.atomic.AtomicLong(0)
+
+    /** Complete the lane for [requestId] (called from the JS bridge). */
+    fun completeAction(requestId: String, ok: Boolean, snapshotJson: String) {
+        lanes.remove(requestId)?.complete(ok to snapshotJson)
+    }
 
     private data class Waiter(val since: Int, val queue: LinkedBlockingQueue<Unit>)
 
@@ -190,19 +202,38 @@ class LinkServer(
             writeJson(socket, 401, """{"error":"unauthorized"}""")
             return
         }
-        pendingResult = null
-        actionHandler(req.body)
-        val deadline = System.currentTimeMillis() + ACTION_TIMEOUT_MS
-        while (pendingResult == null && System.currentTimeMillis() < deadline) {
-            Thread.sleep(25)
+        val requestId = "r" + laneSeq.incrementAndGet()
+        val lane = java.util.concurrent.CompletableFuture<Pair<Boolean, String>>()
+        lanes[requestId] = lane
+        try {
+            actionHandler(req.body, requestId)
+            val async = req.body.contains("\"async\":true")
+            if (async) {
+                // Slow path (play/rotate/swap/station scan): accept now;
+                // the authoritative snapshot arrives via long-poll.
+                writeJson(socket, 202, """{"ok":true,"accepted":true,"snapshot":${snapshotProvider()}}""")
+                return
+            }
+            val result = try {
+                lane.get(FAST_ACTION_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (_: java.util.concurrent.TimeoutException) {
+                lanes.remove(requestId)
+                // TV handler is still running; tell the phone it's busy
+                // rather than holding the socket — state still updates
+                // via long-poll when it lands.
+                writeJson(socket, 409, """{"error":"tv busy"}""")
+                return
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                lanes.remove(requestId)
+                writeJson(socket, 409, """{"error":"tv busy"}""")
+                return
+            }
+            val (ok, snapshot) = result
+            writeJson(socket, if (ok) 200 else 400, """{"ok":$ok,"snapshot":$snapshot}""")
+        } finally {
+            lanes.remove(requestId)
         }
-        val result = pendingResult
-        if (result == null) {
-            writeJson(socket, 504, """{"error":"tv busy"}""")
-            return
-        }
-        val (ok, snapshot) = result
-        writeJson(socket, if (ok) 200 else 400, """{"ok":$ok,"snapshot":$snapshot}""")
     }
 
     private fun handleState(socket: Socket, req: Request) {
@@ -274,8 +305,8 @@ class LinkServer(
 
     private fun writeBytes(socket: Socket, code: Int, mime: String, bytes: ByteArray, headOnly: Boolean, cors: Boolean = false) {
         val reason = when (code) {
-            200 -> "OK"; 204 -> "No Content"; 400 -> "Bad Request"
-            401 -> "Unauthorized"; 404 -> "Not Found"
+            200 -> "OK"; 202 -> "Accepted"; 204 -> "No Content"; 400 -> "Bad Request"
+            401 -> "Unauthorized"; 404 -> "Not Found"; 409 -> "Conflict"
             405 -> "Method Not Allowed"; 500 -> "Internal Server Error"
             504 -> "Gateway Timeout"; else -> "OK"
         }
@@ -301,7 +332,7 @@ class LinkServer(
         private const val TAG = "MagicTvLinkServer"
         const val PORT = 8765
         private const val SOCKET_TIMEOUT_MS = 40_000
-        private const val ACTION_TIMEOUT_MS = 15_000L
+        private const val FAST_ACTION_TIMEOUT_MS = 2_500L
         private const val LONG_POLL_MS = 25_000L
     }
 }

@@ -58,10 +58,10 @@ class MainActivity : Activity() {
         WebShellKit.configure(this, webView)
 
         val bridge = NativeBridge(
-            onActionResult = { ok, snapshotJson ->
+            onActionResult = { requestId, ok, snapshotJson ->
                 latestSnapshot = snapshotJson
                 seq.incrementAndGet()
-                server?.pendingResult = ok to snapshotJson
+                server?.completeAction(requestId, ok, snapshotJson)
                 notifyStateWaiters()
             },
             onStateChanged = { snapshotJson ->
@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         val srv = LinkServer(
             assets = assets,
             pairing = store,
-            actionHandler = { body -> handleActionFromServer(body) },
+            actionHandler = { body, requestId -> handleActionFromServer(body, requestId) },
             snapshotProvider = { latestSnapshot },
             seqProvider = { seq.get() },
             onStateChanged = { listener -> stateListeners.add(listener) }
@@ -159,10 +159,18 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Server thread → WebView thread → JS dispatch → bridge result. */
+    /** Server thread → WebView thread → JS dispatch → bridge result (lane). */
     private fun handleActionFromServer(body: String) {
         runOnUiThread {
             val js = "window.MagicTvRemoteLink && window.MagicTvRemoteLink.handleRemoteMessage(${WebShellKit.jsString(body)})"
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
+    /** Server thread → WebView thread with explicit lane id. */
+    private fun handleActionFromServer(body: String, requestId: String) {
+        runOnUiThread {
+            val js = "window.MagicTvRemoteLink && window.MagicTvRemoteLink.handleRemoteMessage(${WebShellKit.jsString(body)}, ${WebShellKit.jsString(requestId)})"
             webView.evaluateJavascript(js, null)
         }
     }
@@ -258,7 +266,7 @@ class MainActivity : Activity() {
         val srv = LinkServer(
             assets = assets,
             pairing = PairingStore(this),
-            actionHandler = { /* unused */ },
+            actionHandler = { _, _ -> /* unused */ },
             snapshotProvider = { EMPTY_SNAPSHOT },
             seqProvider = { 0 },
             onStateChanged = { }

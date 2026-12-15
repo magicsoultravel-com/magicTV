@@ -6,8 +6,8 @@ import org.json.JSONObject
 /**
  * JS → native surface (window.MagicTvNative). Kept tiny and explicit:
  *
- *  - onActionResult(ok, snapshotJson): TV side — completes the pending
- *    /action HTTP response in LinkServer.
+ *  - onActionResult(requestId, ok, snapshotJson): TV side — completes the
+ *    pending /action HTTP response lane in LinkServer.
  *  - onRemoteStateChanged(snapshotJson): TV side — wakes long-poll waiters.
  *  - getLinkBaseUrl(): remote side — manual/stored endpoint lookup.
  *  - setEndpoint(host, port): remote side — NSD discovery pushes target.
@@ -16,14 +16,20 @@ import org.json.JSONObject
  * must only touch thread-safe state (volatile fields, queues).
  */
 class NativeBridge(
-    private val onActionResult: (ok: Boolean, snapshotJson: String) -> Unit,
+    private val onActionResult: (requestId: String, ok: Boolean, snapshotJson: String) -> Unit,
     private val onStateChanged: (snapshotJson: String) -> Unit,
     private val endpointProvider: () -> String,
     private val onEndpointSet: ((host: String, port: Int) -> Unit)? = null
 ) {
     @JavascriptInterface
-    fun onActionResult(ok: Boolean, snapshotJson: String) {
-        onActionResult(ok, snapshotJson)
+    fun onActionResult(requestId: String, ok: Boolean, snapshotJson: String) {
+        onActionResult(requestId, ok, snapshotJson)
+    }
+
+    /** Back-compat shim for older JS payloads without a request id. */
+    @JavascriptInterface
+    fun onActionResultLegacy(ok: Boolean, snapshotJson: String) {
+        onActionResult("", ok, snapshotJson)
     }
 
     @JavascriptInterface

@@ -1927,10 +1927,18 @@
     cursor: default;
 }
 
-.tv-controls__screen-btn:hover .tv-controls__screen-remove,
-.tv-controls__screen-btn:focus-within .tv-controls__screen-remove,
-.tv-controls__screen-btn:hover .tv-controls__screen-action:not(:disabled),
-.tv-controls__screen-btn:focus-within .tv-controls__screen-action:not(:disabled) {
+/* Collapsed strip: corner controls (remove ×, mute/play/stop) do not exist
+ * for mouse, touch or keyboard — tiles are too small to host them safely.
+ * They only appear once the strip is expanded (hover/focus reveal below). */
+.remote-panel__footer-screens:not(.is-screens-expanded) .tv-controls__screen-remove,
+.remote-panel__footer-screens:not(.is-screens-expanded) .tv-controls__screen-action {
+    display: none !important;
+}
+
+.remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-btn:hover .tv-controls__screen-remove,
+.remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-btn:focus-within .tv-controls__screen-remove,
+.remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-btn:hover .tv-controls__screen-action:not(:disabled),
+.remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-btn:focus-within .tv-controls__screen-action:not(:disabled) {
     opacity: 0.85;
     transform: scale(1);
 }

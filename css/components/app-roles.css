@@ -298,6 +298,7 @@ body.role-remote .remote-panel__footer-screens .tv-controls__screens-expand {
 
 body.role-remote .remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-remove,
 body.role-remote .remote-panel__footer-screens.is-screens-expanded .tv-controls__screen-action:not(:disabled) {
+    display: flex;
     opacity: 0.9;
     transform: scale(1.4);
 }

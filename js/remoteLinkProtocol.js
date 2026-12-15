@@ -168,6 +168,16 @@ export function parseRemoteMessage(raw) {
     if (msg.type === 'screen-add') {
         return { v: REMOTE_LINK_VERSION, type: 'screen-add' };
     }
+    if (msg.type === 'swap') {
+        if (!isRemoteSlotId(msg.fromSlotId) || !isRemoteSlotId(msg.toSlotId)) return null;
+        if (msg.fromSlotId === msg.toSlotId) return null;
+        return { v: REMOTE_LINK_VERSION, type: 'swap', fromSlotId: msg.fromSlotId, toSlotId: msg.toSlotId };
+    }
+    if (msg.type === 'mosaic-play') {
+        if (!Array.isArray(msg.channelKeys) || !msg.channelKeys.length || msg.channelKeys.length > 9) return null;
+        if (!msg.channelKeys.every(isChannelKey)) return null;
+        return { v: REMOTE_LINK_VERSION, type: 'mosaic-play', channelKeys: msg.channelKeys.slice() };
+    }
     if (msg.type === 'layout') {
         if (!REMOTE_LAYOUT_MODES.has(msg.mode)) return null;
         return { v: REMOTE_LINK_VERSION, type: 'layout', mode: msg.mode };
@@ -212,6 +222,20 @@ export function parseRemoteMessage(raw) {
         }
         if (!Object.keys(clean).length) return null;
         return { v: REMOTE_LINK_VERSION, type: 'settings', patch: clean };
+    }
+    if (msg.type === 'import-data') {
+        // Phone forwards a parsed web user-data blob for TV-side merge.
+        // Only the library slice is honored (see applyImportMessage);
+        // replace mode is refused over the link (too destructive remotely).
+        const payload = msg.payload;
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+        if (payload.format !== 'magictv-user-data') return null;
+        return {
+            v: REMOTE_LINK_VERSION,
+            type: 'import-data',
+            mode: msg.mode === 'replace' ? 'replace' : 'merge',
+            payload
+        };
     }
     if (msg.type === 'radio') {
         if (!REMOTE_RADIO_ACTIONS.has(msg.action)) return null;
@@ -281,6 +305,23 @@ export function normalizeRadioSnapshot(raw) {
     };
 }
 
+/** Coerce the cast block (unified cast core snapshot, may be absent). */
+export function normalizeCastSnapshot(raw) {
+    const cast = raw && typeof raw === 'object' ? raw : {};
+    const owner = cast.owner && typeof cast.owner === 'object' ? cast.owner : null;
+    const volume = Number(cast.volume);
+    return {
+        active: cast.active === true || cast.isCasting === true,
+        owner: owner?.kind || owner?.type || (typeof cast.owner === 'string' ? cast.owner : ''),
+        slotId: isRemoteSlotId(cast.slotId || cast.castActiveSlotId)
+            ? (cast.slotId || cast.castActiveSlotId)
+            : '',
+        playing: cast.playing === true,
+        volume: Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0,
+        deviceName: typeof cast.deviceName === 'string' ? cast.deviceName : ''
+    };
+}
+
 /** Coerce one slot entry of a TV state snapshot into the wire shape. */
 export function normalizeSlotSnapshot(raw) {
     const slot = raw && typeof raw === 'object' ? raw : {};
@@ -337,6 +378,8 @@ export function parseStateSnapshot(raw) {
             : [],
         settings: normalizeSettings(snap.settings),
         radio: normalizeRadioSnapshot(snap.radio),
+        guideOpen: snap.guideOpen === true,
+        cast: normalizeCastSnapshot(snap.cast),
         slots
     };
 }

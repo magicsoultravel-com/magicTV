@@ -133,6 +133,45 @@ test('snapshot v2 carries library/settings/radio defensively', () => {
     assert.equal(bare.radio.enabled, true);
 });
 
+test('parseRemoteMessage validates swap/mosaic-play/import-data', () => {
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'swap', fromSlotId: 'center', toSlotId: 'topLeft' }),
+        { v: 1, type: 'swap', fromSlotId: 'center', toSlotId: 'topLeft' }
+    );
+    assert.equal(parseRemoteMessage({ type: 'swap', fromSlotId: 'center', toSlotId: 'center' }), null);
+    assert.equal(parseRemoteMessage({ type: 'swap', fromSlotId: 'nope', toSlotId: 'center' }), null);
+
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'mosaic-play', channelKeys: ['iptv-org:A.us', 'iptv-org:B.us'] }),
+        { v: 1, type: 'mosaic-play', channelKeys: ['iptv-org:A.us', 'iptv-org:B.us'] }
+    );
+    assert.equal(parseRemoteMessage({ type: 'mosaic-play', channelKeys: [] }), null);
+    assert.equal(parseRemoteMessage({ type: 'mosaic-play', channelKeys: ['bad'] }), null);
+    assert.equal(
+        parseRemoteMessage({ type: 'mosaic-play', channelKeys: Array.from({ length: 10 }, () => 'iptv-org:A.us') }),
+        null
+    );
+
+    const payload = { format: 'magictv-user-data', version: 1, state: { favorites: [] } };
+    assert.deepEqual(
+        parseRemoteMessage({ type: 'import-data', payload }),
+        { v: 1, type: 'import-data', mode: 'merge', payload }
+    );
+    assert.equal(parseRemoteMessage({ type: 'import-data', payload: { format: 'other' } }), null);
+    assert.equal(parseRemoteMessage({ type: 'import-data' }), null);
+
+    // Cast/guide snapshot coercion (unified cast core shape).
+    const snap = parseStateSnapshot({
+        slots: {},
+        guideOpen: true,
+        cast: { isCasting: true, castActiveSlotId: 'topLeft', playing: true, volume: 0.4, deviceName: 'Living Room' }
+    });
+    assert.equal(snap.guideOpen, true);
+    assert.equal(snap.cast.active, true);
+    assert.equal(snap.cast.slotId, 'topLeft');
+    assert.equal(snap.cast.deviceName, 'Living Room');
+});
+
 test('createActionMessage stamps version and optional slot', () => {
     assert.deepEqual(createActionMessage('play'), { v: REMOTE_LINK_VERSION, type: 'action', action: 'play' });
     assert.deepEqual(createActionMessage('play', { slotId: 'center' }),

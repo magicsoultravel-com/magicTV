@@ -25,7 +25,12 @@ import { FavoritesRecents } from './storage/favoritesRecents.js';
 import { SettingsStore } from './storage/settingsStore.js';
 import { RadioPlayer } from './radio/radioPlayer.js';
 import { navigateStation } from './radio/stationNav.js';
+import { GuidePanel } from './ui/guidePanel.js';
+import { buildCastStateSnapshot } from './cast/chromecastManager.js';
 import { savePlayerState } from './storage/playerState.js';
+import {
+    parseUserDataImport, summarizeUserData, applyUserDataMergeLibrary, applyUserDataReplace
+} from './storage/userDataExport.js';
 import { countryFlagEmoji, el, queryAllInApp } from './tvUtils.js';
 import {
     isRemoteSlotId, parseAppRole, parseLinkEndpoint, parseRemoteMessage,
@@ -182,6 +187,8 @@ export function collectStateSnapshot() {
         recents: library.recents,
         settings: collectRemoteSettings(),
         radio: collectRadioSnapshot(),
+        guideOpen: (() => { try { return GuidePanel.isVisible?.() === true; } catch { return false; } })(),
+        cast: (() => { try { return buildCastStateSnapshot(); } catch { return null; } })(),
         slots
     };
 }
@@ -218,6 +225,10 @@ export async function applyRemoteMessage(msg) {
         }
     } else if (msg.type === 'screen-add') {
         MultiView.addNextScreen?.();
+    } else if (msg.type === 'swap') {
+        await MultiView.swapSlotChannels?.(msg.fromSlotId, msg.toSlotId).catch(() => {});
+    } else if (msg.type === 'mosaic-play') {
+        await applyMosaicPlayMessage(msg.channelKeys);
     } else if (msg.type === 'layout') {
         MultiView.setSelectedLayoutMode?.(msg.mode);
     } else if (msg.type === 'volume') {
@@ -238,6 +249,8 @@ export async function applyRemoteMessage(msg) {
         await applyFavoriteMessage(msg.channelKey);
     } else if (msg.type === 'settings') {
         applySettingsPatch(msg.patch);
+    } else if (msg.type === 'import-data') {
+        applyImportMessage(msg);
     } else if (msg.type === 'radio') {
         await applyRadioMessage(msg);
     }
@@ -258,6 +271,18 @@ async function applyPlayMessage(msg) {
     if (slotId !== 'center' && !MultiView.slots?.[slotId]?.enabled) slotId = MultiView.statusSlotId || 'center';
     MultiView.setStatusSlot?.(slotId);
     await MultiView.playOnSlot(slotId, channel).catch(() => {});
+}
+
+/** Phone asked to play several channels across the mosaic (batch). */
+async function applyMosaicPlayMessage(keys) {
+    const channels = [];
+    for (const key of keys || []) {
+        const parsed = parseChannelKey(key);
+        if (!parsed) continue;
+        const ch = await TvProviderRegistry.getChannel(parsed).catch(() => null);
+        if (ch?.url_resolved || ch?.url) channels.push(ch);
+    }
+    if (channels.length) await MultiView.playChannelsOnMosaic?.(channels).catch(() => {});
 }
 
 /** Phone toggled a favorite: TV library is authoritative. */
@@ -294,6 +319,48 @@ export function applySettingsPatch(patch) {
     if ('headerMode' in patch && typeof patch.headerMode === 'string') SettingsStore.setHeaderMode?.(patch.headerMode);
     if ('radioEnabled' in patch) SettingsStore.setRadioEnabled?.(patch.radioEnabled === true);
     MultiView.syncSettingsToggles?.();
+}
+
+/**
+ * Phone-imported user-data blob arriving at the TV.
+ * Merge (default): union library slice into the TV's own store via the
+ * existing web merge — favorites/folders/recents/hidden/visited/watch-stats
+ * + radio library. Phone-local cosmetic state is never in the forwarded
+ * payload (phone builds it from parseUserDataImport of the file itself).
+ * Replace is honored only here on the TV side itself via Settings UI;
+ * over the link we still merge (remote destructive ops are refused).
+ */
+export function applyImportMessage(msg) {
+    const payload = msg?.payload;
+    if (!payload || typeof payload !== 'object') return;
+    try {
+        // Re-validate through the web parser (throws on bad format/version).
+        parseUserDataImport(JSON.stringify(payload));
+    } catch { return; }
+    try {
+        applyUserDataMergeLibrary(payload);
+    } catch { /* quota etc. — snapshot still echoes current library */ }
+    try { MultiView.getPrimary?.()?.emitState?.(); } catch { /* ignore */ }
+}
+
+/**
+ * Phone side: import a web-exported user-data JSON file.
+ * Applies locally (merge default) and forwards the same parsed payload to
+ * the TV for merge, so channels/favorites land on both devices.
+ */
+export async function importUserDataFromText(text, { mode = 'merge' } = {}) {
+    const payload = parseUserDataImport(text);
+    const summary = summarizeUserData(payload);
+    if (mode === 'replace') applyUserDataReplace(payload);
+    else applyUserDataMergeLibrary(payload);
+    lastLibrarySignature = '';
+    try {
+        await sendRemoteMessage(
+            { v: REMOTE_LINK_VERSION, type: 'import-data', mode: 'merge', payload },
+            { optimistic: () => optimisticTuning('Importing to TV…') }
+        );
+    } catch { /* TV offline — local import still stands */ }
+    return summary;
 }
 
 /** Radio transport from the phone's radio page / radio catalog. */
@@ -364,12 +431,18 @@ export function initDisplayLink(deps = {}) {
     if (typeof window !== 'undefined') {
         window.MagicTvRemoteLink = {
             // Native shell round-trip: POST /action waits for this promise.
-            handleRemoteMessage: (raw) => handleRemoteMessage(raw).then((result) => {
+            // requestId (set by Kotlin) selects the per-request lane; the
+            // "async" flag (set by slow phone sends) skips the wait entirely.
+            handleRemoteMessage: (raw, requestId = '') => handleRemoteMessage(raw).then((result) => {
                 try {
-                    nativeBridge()?.onActionResult?.(
-                        result.ok === true,
-                        JSON.stringify(result.snapshot)
-                    );
+                    const bridge = nativeBridge();
+                    if (typeof bridge?.onActionResult === 'function') {
+                        bridge.onActionResult(
+                            String(requestId || ''),
+                            result.ok === true,
+                            JSON.stringify(result.snapshot)
+                        );
+                    }
                 } catch { /* shell gone — HTTP side times out gracefully */ }
                 return result;
             }),
@@ -379,6 +452,7 @@ export function initDisplayLink(deps = {}) {
         };
         window.addEventListener('tv:state_changed', () => { notifyStateChanged(); });
         window.addEventListener('radio:state_changed', () => { notifyStateChanged(); });
+        window.addEventListener('cast:state_changed', () => { notifyStateChanged(); });
     }
     notifyStateChanged();
     return displayDeps;
@@ -449,6 +523,11 @@ async function linkFetch(path, { method = 'GET', body = null, timeoutMs = 0 } = 
             err.code = 'unauthorized';
             throw err;
         }
+        if (res.status === 409 || res.status === 504) {
+            const err = new Error('TV busy');
+            err.code = 'busy';
+            throw err;
+        }
         if (!res.ok) throw new Error(`TV link HTTP ${res.status}`);
         return await res.json().catch(() => ({}));
     } finally {
@@ -456,12 +535,80 @@ async function linkFetch(path, { method = 'GET', body = null, timeoutMs = 0 } = 
     }
 }
 
-/** Send one validated message to the TV; resolves with the fresh snapshot. */
-export async function sendRemoteMessage(msg) {
-    const data = await linkFetch('/action', { method: 'POST', body: msg, timeoutMs: 8000 });
-    const snap = parseStateSnapshot(data?.snapshot ?? data);
-    if (snap) applyRemoteSnapshot(snap);
-    return snap;
+/** Fast actions answer synchronously; slow ones are accepted async (202). */
+export const FAST_ACTION_MS = 3000;
+export const SLOW_ACTION_MS = 15000;
+
+const FAST_TYPES = new Set(['focus', 'screen', 'screen-add', 'layout', 'volume', 'favorite', 'settings']);
+const FAST_ACTIONS = new Set([
+    'play', 'pause', 'stop', 'mute', 'mute-all', 'play-all', 'stop-all',
+    'vol-up', 'vol-down', 'fav', 'yt-prev', 'yt-next'
+]);
+
+export function isFastMessage(msg) {
+    if (!msg || typeof msg !== 'object') return false;
+    if (msg.type === 'action') {
+        return FAST_ACTIONS.has(msg.action) || isDigitLike(msg.action);
+    }
+    if (msg.type === 'radio') {
+        return msg.action !== 'play' && msg.action !== 'station-up' && msg.action !== 'station-down';
+    }
+    if (msg.type === 'mosaic-play' || msg.type === 'swap' || msg.type === 'import-data') return false;
+    return FAST_TYPES.has(msg.type);
+}
+
+function isDigitLike(action) {
+    return typeof action === 'string' && /^digit-\d$/.test(action);
+}
+
+function reasonFor(msg) {
+    return msg?.type === 'action' ? msg.action : (msg?.type || 'message');
+}
+
+/**
+ * Send one validated message to the TV.
+ *
+ * Fast messages wait (short timeout) for the TV's post-action snapshot.
+ * Slow messages (channel resolve/play, rotate/swap, station scan) use the
+ * long timeout but surface an optimistic "Tuning…" state immediately;
+ * the authoritative snapshot still arrives via the long-poll loop.
+ * A single automatic retry covers transient socket aborts on fast paths.
+ */
+export async function sendRemoteMessage(msg, { optimistic = null } = {}) {
+    const fast = isFastMessage(msg);
+    if (optimistic) optimistic();
+    // Slow ops tell Kotlin to accept immediately (202) instead of holding
+    // the socket for the whole transition; state lands via long-poll.
+    const wireMsg = fast ? msg : { ...msg, async: true };
+    const timeoutMs = fast ? FAST_ACTION_MS : SLOW_ACTION_MS;
+    let lastErr = null;
+    for (let attempt = 0; attempt < (fast ? 2 : 1); attempt++) {
+        try {
+            const data = await linkFetch('/action', { method: 'POST', body: wireMsg, timeoutMs });
+            const snap = parseStateSnapshot(data?.snapshot ?? data);
+            if (snap) applyRemoteSnapshot(snap);
+            return snap;
+        } catch (err) {
+            lastErr = err;
+            if (err?.code === 'busy') {
+                setRemoteStatus(`TV busy — ${reasonFor(msg)} queued`, false);
+                wakeRemoteLink();
+                return null;
+            }
+            if (err?.code === 'unauthorized') throw err;
+            if (attempt === 0 && fast) continue;
+        }
+    }
+    throw lastErr || new Error('TV link failed');
+}
+
+/** Optimistic channel-bar feedback while a slow play is in flight. */
+function optimisticTuning(label = 'Tuning…') {
+    const bar = el('remote-channel-bar');
+    const nameEl = el('remote-channel-name');
+    if (bar) bar.classList.remove('is-hidden');
+    if (nameEl) nameEl.textContent = label;
+    setRemoteStatus('Working on TV…', false);
 }
 
 /** Pair with the TV using the 6-digit PIN shown on its screen. */
@@ -587,6 +734,7 @@ export function applyRemoteSnapshot(raw) {
     applyLibrarySnapshot(snap);
     applySettingsSnapshot(snap.settings);
     applyRadioSnapshot(snap.radio);
+    applyGuideCastSnapshot(snap);
 
     const ver = snap.appVersion ? ` · TV app ${snap.appVersion}` : '';
     setRemoteStatus(focused?.name ? `TV ${focused.label || '1'} · ${focused.name}${ver}` : `Connected${ver}`, true);
@@ -658,10 +806,24 @@ function applySettingsSnapshot(settings) {
     }
 }
 
+function toast(text) {
+    import('./ui/toast.js')
+        .then(({ showAppToast }) => showAppToast(text))
+        .catch(() => {});
+}
+
 /** Forward one settings control change to the TV (allowlisted keys only). */
 function sendSettingsPatch(patch) {
+    const keys = Object.keys(patch || {}).join(', ');
     sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'settings', patch })
-        .catch(() => { setRemoteStatus('TV unreachable — setting not applied', false); wakeRemoteLink(); });
+        .then((snap) => {
+            toast(snap ? `Sent to TV: ${keys}` : `TV busy — ${keys} queued`);
+        })
+        .catch(() => {
+            toast('TV unreachable — setting not applied');
+            setRemoteStatus('TV unreachable — setting not applied', false);
+            wakeRemoteLink();
+        });
 }
 
 /** Render radio transport state onto the reserved snap page + page keys. */
@@ -693,6 +855,26 @@ function applyRadioSnapshot(radio) {
     if (vol && document.activeElement !== vol) vol.value = String(Math.round((radio.volume ?? 0.85) * 100));
     const muteBtn = page.querySelector('.remote-radio-page__mute');
     if (muteBtn) muteBtn.setAttribute('aria-pressed', String(radio.muted === true));
+}
+
+/** Reflect guide visibility + cast session onto phone keys (best-effort). */
+function applyGuideCastSnapshot(snap) {
+    try {
+        const guideBtn = el('remote-guide-toggle');
+        if (guideBtn) {
+            guideBtn.classList.toggle('is-active', snap.guideOpen === true);
+            guideBtn.setAttribute('aria-pressed', String(snap.guideOpen === true));
+        }
+    } catch { /* optional */ }
+    try {
+        const castBtn = document.querySelector('[data-remote-action="cast"]');
+        if (castBtn && snap.cast) {
+            castBtn.classList.toggle('is-active', snap.cast.active === true);
+            castBtn.title = snap.cast.active
+                ? `Casting${snap.cast.deviceName ? ` to ${snap.cast.deviceName}` : ''}`
+                : 'Cast';
+        }
+    } catch { /* optional */ }
 }
 
 /** Send one radio transport message to the TV. */
@@ -765,9 +947,56 @@ function focusedPhoneSlotId() {
  * Picker host buttons (numpad/share/travel/layout/bind) keep their local
  * tray behaviour — only actual action options are forwarded.
  */
+/** Expanded-strip drag-to-swap: drag a tile onto another (≥12px move). */
+let stripDrag = null; // { sourceSlotId, startX, startY, pointerId, moved }
+let suppressNextStripClick = false;
+function bindStripDrag() {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('pointerdown', (e) => {
+        if (e.button != null && e.button !== 0) return;
+        const btn = e.target instanceof Element ? e.target.closest('[data-screen-slot]') : null;
+        if (!btn) return;
+        const section = btn.closest('.remote-panel__footer-screens');
+        if (!section?.classList.contains('is-screens-expanded')) return;
+        if (e.target.closest?.('.tv-controls__screen-remove, [data-screen-action]')) return;
+        const slotId = btn.getAttribute('data-screen-slot');
+        if (!isRemoteSlotId(slotId)) return;
+        stripDrag = { sourceSlotId: slotId, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId, moved: false };
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+        if (!stripDrag || e.pointerId !== stripDrag.pointerId) return;
+        if (Math.hypot(e.clientX - stripDrag.startX, e.clientY - stripDrag.startY) > 12) {
+            stripDrag.moved = true;
+        }
+    }, true);
+    const finish = (e) => {
+        if (!stripDrag || e.pointerId !== stripDrag.pointerId) return;
+        const { sourceSlotId, moved } = stripDrag;
+        stripDrag = null;
+        if (!moved) return; // plain tap → focus path handles it
+        // The following click must not focus the drop target.
+        suppressNextStripClick = true;
+        setTimeout(() => { suppressNextStripClick = false; }, 400);
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const targetBtn = under instanceof Element ? under.closest('[data-screen-slot]') : null;
+        const toSlotId = targetBtn?.getAttribute('data-screen-slot');
+        if (isRemoteSlotId(toSlotId) && toSlotId !== sourceSlotId) {
+            sendRemoteMessage(
+                { v: REMOTE_LINK_VERSION, type: 'swap', fromSlotId: sourceSlotId, toSlotId },
+                { optimistic: () => optimisticTuning('Swapping TVs…') }
+            ).catch(() => {});
+        }
+    };
+    document.addEventListener('pointerup', finish, true);
+    document.addEventListener('pointercancel', (e) => {
+        if (stripDrag && e.pointerId === stripDrag.pointerId) stripDrag = null;
+    }, true);
+}
+
 function bindRemoteClickInterception() {
     if (remoteClickBound || typeof document === 'undefined') return;
     remoteClickBound = true;
+    bindStripDrag();
 
     document.addEventListener('click', (e) => {
         const target = e.target;
@@ -817,9 +1046,11 @@ function bindRemoteClickInterception() {
             if (key) {
                 e.preventDefault();
                 e.stopPropagation();
-                sendRemoteMessage({
-                    v: REMOTE_LINK_VERSION, type: 'play', channelKey: key, slotId: focusedPhoneSlotId()
-                }).catch(() => {});
+                const name = tile.querySelector('.channel-tile__name')?.textContent?.trim();
+                sendRemoteMessage(
+                    { v: REMOTE_LINK_VERSION, type: 'play', channelKey: key, slotId: focusedPhoneSlotId() },
+                    { optimistic: () => optimisticTuning(name ? `${name} — Tuning…` : 'Tuning…') }
+                ).catch(() => { setRemoteStatus('TV unreachable — play discarded', false); wakeRemoteLink(); });
             }
             return;
         }
@@ -868,6 +1099,12 @@ function bindRemoteClickInterception() {
 
         const screenBtn = target.closest('[data-screen-slot]');
         if (screenBtn) {
+            if (suppressNextStripClick) {
+                e.preventDefault();
+                e.stopPropagation();
+                suppressNextStripClick = false;
+                return;
+            }
             const slotId = screenBtn.getAttribute('data-screen-slot');
             if (isRemoteSlotId(slotId)) {
                 sendRemoteMessage({ v: REMOTE_LINK_VERSION, type: 'focus', slotId }).catch(() => {});
@@ -908,13 +1145,27 @@ function bindRemoteClickInterception() {
         'shutdown-transition-select': (v) => ({ shutdownTransition: String(v) }),
         'radio-enabled': (v, node) => ({ radioEnabled: node.checked === true })
     };
-    document.addEventListener('change', (e) => {
-        const node = e.target;
+    const forwardSettings = (node) => {
         if (!(node instanceof Element) || !node.id) return;
         const mapFn = SETTINGS_INPUT_MAP[node.id];
         if (!mapFn) return;
         lastSettingsSignature = ''; // let the TV echo repaint authoritatively
         sendSettingsPatch(mapFn(node.value, node));
+    };
+    document.addEventListener('change', (e) => forwardSettings(e.target), true);
+    // Android 10 WebView: many controls emit `input` but never `change`
+    // (sliders, number fields). Debounce input and forward the same way.
+    let settingsInputTimer = null;
+    let pendingSettingsNode = null;
+    document.addEventListener('input', (e) => {
+        const node = e.target;
+        if (!(node instanceof Element) || !node.id || !SETTINGS_INPUT_MAP[node.id]) return;
+        pendingSettingsNode = node;
+        clearTimeout(settingsInputTimer);
+        settingsInputTimer = setTimeout(() => {
+            if (pendingSettingsNode) forwardSettings(pendingSettingsNode);
+            pendingSettingsNode = null;
+        }, 300);
     }, true);
 
     // Volume sliders: forward master / TV gain (debounced); radio-page volume.
@@ -1005,6 +1256,34 @@ export function activatePhoneTab(tab) {
     document.querySelectorAll('.tv-panel').forEach((p) => p.classList.toggle('is-active', p === panel));
 }
 
+/** Phone import wiring: existing Settings file input, remote-role only. */
+function bindPhoneImport() {
+    const input = el('import-user-data-input');
+    const btn = el('import-user-data-btn');
+    if (!input || !btn || input.dataset.phoneImportBound === '1') return;
+    input.dataset.phoneImportBound = '1';
+    // The web handler (userDataSettings) also binds `change` on this input
+    // for local-only import; our capture-phase listener runs first and
+    // takes over in remote role (local apply + push-to-TV merge).
+    input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const summary = await importUserDataFromText(text, { mode: 'merge' });
+            toast(`Imported: ${summary.favorites} favorites, ${summary.recents} recents — merged on phone + TV`);
+        } catch (err) {
+            toast(err?.message || 'Import failed');
+        }
+    }, true);
+    btn.addEventListener('click', (e) => {
+        // Ensure the file picker opens even if the web binder ran first.
+        e.preventDefault();
+        input.click();
+    }, true);
+}
+
 /** Wire the phone tab bar (static markup in #remote-tab-bar). */
 function ensurePhoneTabBar() {
     const bar = el('remote-tab-bar');
@@ -1043,6 +1322,7 @@ export function initRemoteLink() {
     remoteState = { seq: -1, retryMs: RETRY_BASE_MS, stopped: false, timer: null, connected: false };
     ensureLinkBar();
     ensurePhoneTabBar();
+    bindPhoneImport();
     ensureScreensFooter();
     bindRemoteClickInterception();
     setRemoteStatus(linkBaseUrl() ? 'Searching for TV…' : 'TV not found yet — open the TV app on the same Wi-Fi', false);
