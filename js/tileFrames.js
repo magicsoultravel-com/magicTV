@@ -24,7 +24,8 @@ import {
     CAPTURE_BUDGET_MS,
     CAPTURE_BUDGET_BUSY_MS,
     MEDIA_READY_TIMEOUT,
-    MEDIA_READY_BUSY_MS
+    MEDIA_READY_BUSY_MS,
+    HLS_LOAD_TIMEOUT_MS
 } from './tiles/streamCapture.js';
 import { DockOpenGate } from './ui/dockOpenGate.js';
 
@@ -43,8 +44,8 @@ const state = {
     warm: [],
     pending: new Set(),
     forceHeavy: new WeakSet(),
-    /** Soft-fail (timeout/black) frames already given one automatic requeue. */
-    softRetry: new WeakSet(),
+    /** Soft-fail (timeout/black) frames -> automatic requeue count. */
+    softRetry: new Map(),
     running: 0,
     heavyRunning: 0,
     playbackBusy: false,
@@ -70,6 +71,21 @@ export function settleFrameCapture(frame, dataUrl, url, epoch, failReason = null
 }
 
 export { setFrameState, isMostlyBlackImageData };
+
+/** Max automatic requeues for soft fails (timeout/black) before the frame is left waiting. */
+const MAX_AUTO_RETRIES = 3;
+
+function softRetryCount(frame) {
+    return state.softRetry.get(frame) || 0;
+}
+
+function addSoftRetry(frame) {
+    state.softRetry.set(frame, (state.softRetry.get(frame) || 0) + 1);
+}
+
+function clearSoftRetry(frame) {
+    state.softRetry.delete(frame);
+}
 
 function streamUrl(frame) {
     return (frame.closest('.channel-tile')?.dataset?.url || '').trim();
@@ -319,16 +335,20 @@ async function captureFrame(frame, tier, epoch) {
     // Skip cache only when this frame was force-queued (per-tile refresh / heavy upgrade).
     if (!alreadyHeavy) {
         const keys = [url, chKey, logo].filter(Boolean);
-        for (const key of keys) {
-            const cached = await FrameCache.getFrame(key).catch(() => null);
+        if (keys.length) {
+            // One batched lookup instead of one IndexedDB transaction per key.
+            const cachedMap = await FrameCache.getFrames(keys).catch(() => new Map());
             if (stale()) return;
-            if (!cached) continue;
-            if (await isMostlyBlackDataUrl(cached)) {
-                FrameCache.removeFrame(key).catch(() => {});
-                continue;
+            for (const key of keys) {
+                const cached = cachedMap.get(key);
+                if (!cached) continue;
+                if (await isMostlyBlackDataUrl(cached)) {
+                    FrameCache.removeFrame(key).catch(() => {});
+                    continue;
+                }
+                settleFrameCapture(frame, cached, url || key, epoch, null, chKey);
+                return;
             }
-            settleFrameCapture(frame, cached, url || key, epoch, null, chKey);
-            return;
         }
     }
 
@@ -360,9 +380,11 @@ async function captureFrame(frame, tier, epoch) {
         result?.fail || null,
         chKey
     );
-    // One automatic retry for soft misses (timeout/black) — not for hard D/C.
-    if (settled === 'waiting' && !state.softRetry.has(frame)) {
-        state.softRetry.add(frame);
+    // Automatic requeues for soft misses (timeout/black) — not for hard D/C.
+    // Bounded so a dead stream cannot loop forever; the manual refresh
+    // button (refreshFrame) still re-grabs on demand.
+    if (settled === 'waiting' && softRetryCount(frame) < MAX_AUTO_RETRIES) {
+        addSoftRetry(frame);
         return 'requeue-soft';
     }
 }
@@ -573,7 +595,7 @@ async function refresh(container, opts = {}) {
     for (const frame of frames) {
         state.pending.delete(frame);
         state.forceHeavy.delete(frame);
-        state.softRetry.delete(frame);
+        clearSoftRetry(frame);
         const url = streamUrl(frame);
         const chKey = tileChannelKey(frame);
         const logo = tileLogo(frame);
@@ -610,7 +632,7 @@ async function refreshFrame(frameOrTile) {
     }
     state.pending.delete(frame);
     state.forceHeavy.delete(frame);
-    state.softRetry.delete(frame);
+    clearSoftRetry(frame);
 
     const url = streamUrl(frame);
     const chKey = tileChannelKey(frame);
@@ -717,7 +739,7 @@ function paintPlayingFrame(stream, dataUrl, chKey = '') {
             setFrameState(frame, 'captured', dataUrl);
             state.pending.delete(frame);
             state.forceHeavy.delete(frame);
-            state.softRetry.delete(frame);
+            clearSoftRetry(frame);
             for (const queue of [state.hot, state.warm]) {
                 const i = queue.indexOf(frame);
                 if (i >= 0) queue.splice(i, 1);
@@ -746,7 +768,7 @@ function clearOfflineForPlaying(stream, chKey = '') {
             else setFrameState(frame, 'waiting');
             state.pending.delete(frame);
             state.forceHeavy.delete(frame);
-            state.softRetry.delete(frame);
+            clearSoftRetry(frame);
             for (const queue of [state.hot, state.warm]) {
                 const i = queue.indexOf(frame);
                 if (i >= 0) queue.splice(i, 1);
@@ -816,7 +838,7 @@ function _resetForTests() {
     state.warm.length = 0;
     state.pending.clear();
     state.forceHeavy = new WeakSet();
-    state.softRetry = new WeakSet();
+    state.softRetry = new Map();
     state.running = 0;
     state.heavyRunning = 0;
     state.playbackBusy = false;
@@ -867,10 +889,12 @@ export const TileFrames = {
     MAX_CHEAP,
     MAX_HEAVY,
     MAX_HEAVY_BUSY,
+    MAX_AUTO_RETRIES,
     CAPTURE_BUDGET_MS,
     CAPTURE_BUDGET_BUSY_MS,
     MEDIA_READY_TIMEOUT,
     MEDIA_READY_BUSY_MS,
+    HLS_LOAD_TIMEOUT_MS,
     DEFAULT_HOT_BUDGET,
     LIVE_TILE_SNAP_BUDGET_MS
 };

@@ -56,6 +56,7 @@ npm test            # or: node --test
 | `test/channelShape.test.mjs` | `channelKey`, `parseChannelKey`, `normalizeChannel`, `migrateFavoriteRef` |
 | `test/shareChannel.test.mjs` | Deep-link build/parse round-trip, stream link, `chooseSharedPlayTarget` slot policy (free → center, full → last/fallback) |
 | `test/frameCache.test.mjs` | `FrameCache.setFrame`/`getFrame` round-trip, 7-day TTL expiry, per-key remove |
+| `test/streamCaptureBudgets.test.mjs` | Offscreen HLS capture budgets: media-ready gate matches the hls.js load timeout (8s idle / 3s busy), overall covers media-ready + poll floor, busy variant of the HLS config |
 | `test/youtubeLibrary.test.mjs` | Saved-clip library normalization, add/remove/toggle, oEmbed metadata lookup (timeouts, failures) |
 | `test/youtubeQueue.test.mjs` | Queue ordering (current → author → library → related → history), dedupe/caps, append-without-index-shift, step/select/retarget, history move-to-front |
 | `test/youtubeRelated.test.mjs` | Piped/Invidious payload parsers, provider + attempt ordering, host health cooldown, positive/negative cache TTL, in-flight de-dupe, timeout degradation |

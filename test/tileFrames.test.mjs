@@ -191,8 +191,12 @@ test('dual-tier concurrency knobs match fast engine', () => {
     assert.equal(TileFrames.MAX_CHEAP, 6);
     assert.equal(TileFrames.MAX_HEAVY, 4);
     assert.equal(TileFrames.MAX_HEAVY_BUSY, 2);
-    assert.equal(TileFrames.CAPTURE_BUDGET_MS, 5500);
+    assert.equal(TileFrames.MAX_AUTO_RETRIES, 3);
+    assert.equal(TileFrames.CAPTURE_BUDGET_MS, 12000);
     assert.ok(TileFrames.CAPTURE_BUDGET_BUSY_MS <= TileFrames.CAPTURE_BUDGET_MS);
+    // The media-ready gate must not fire before hls.js's own load timeout,
+    // otherwise laggy IPTV streams are cut off before their first frame.
+    assert.ok(TileFrames.MEDIA_READY_TIMEOUT >= TileFrames.HLS_LOAD_TIMEOUT_MS);
 });
 
 test('playback busy lowers heavy concurrency', () => {

@@ -4,17 +4,29 @@
  */
 import { loadHlsLibrary, isHlsUrl, canPlayNativeHls } from '../tvHls.js';
 
-/** Idle overall / media-ready budgets (top-of-list grabs). Tuned ~aef5 VIDEO_TIMEOUT. */
-export const CAPTURE_BUDGET_MS = 5500;
-export const MEDIA_READY_TIMEOUT = 3500;
+/**
+ * hls.js load timeout for manifest / level / fragment requests.
+ * The media-ready gate must not fire before this, otherwise laggy IPTV
+ * streams are cut off before their first frame can arrive.
+ */
+export const HLS_LOAD_TIMEOUT_MS = 8000;
+/** Tighter load timeout while the main player is busy. */
+export const BUSY_HLS_LOAD_TIMEOUT_MS = 3000;
+
+/** Idle overall / media-ready budgets (top-of-list grabs). */
+export const CAPTURE_BUDGET_MS = 12000;
+export const MEDIA_READY_TIMEOUT = HLS_LOAD_TIMEOUT_MS;
 /** Soft floor for post-ready poll; actual wait uses remaining overall budget. */
-const FRAME_POLL_MS = 2000;
+export const FRAME_POLL_MS = 2000;
 /** Tighter budgets while the main player is busy. */
-export const CAPTURE_BUDGET_BUSY_MS = 3500;
-export const MEDIA_READY_BUSY_MS = 2500;
+export const CAPTURE_BUDGET_BUSY_MS = 5000;
+export const MEDIA_READY_BUSY_MS = BUSY_HLS_LOAD_TIMEOUT_MS;
 const FRAME_POLL_BUSY_MS = 1200;
 
-/** Softer than the old LL one-shot: laggy IPTV often needs longer first loads. */
+/**
+ * Idle hls.js capture config - loads may take up to HLS_LOAD_TIMEOUT_MS.
+ * @see captureHlsConfig for the busy (tighter) variant.
+ */
 export const CAPTURE_HLS_CONFIG = {
     enableWorker: true,
     lowLatencyMode: false,
@@ -24,10 +36,24 @@ export const CAPTURE_HLS_CONFIG = {
     maxBufferHole: 0.5,
     startLevel: 0,
     abrEwmaDefaultEstimate: 200000,
-    manifestLoadingTimeOut: 8000,
-    levelLoadingTimeOut: 8000,
-    fragLoadingTimeOut: 8000
+    manifestLoadingTimeOut: HLS_LOAD_TIMEOUT_MS,
+    levelLoadingTimeOut: HLS_LOAD_TIMEOUT_MS,
+    fragLoadingTimeOut: HLS_LOAD_TIMEOUT_MS
 };
+
+/**
+ * hls.js config for the current playback-busy state (tighter load timeout
+ * while the main player is busy, so background grabs yield to playback).
+ */
+export function captureHlsConfig(playbackBusy = false) {
+    if (!playbackBusy) return CAPTURE_HLS_CONFIG;
+    return {
+        ...CAPTURE_HLS_CONFIG,
+        manifestLoadingTimeOut: BUSY_HLS_LOAD_TIMEOUT_MS,
+        levelLoadingTimeOut: BUSY_HLS_LOAD_TIMEOUT_MS,
+        fragLoadingTimeOut: BUSY_HLS_LOAD_TIMEOUT_MS
+    };
+}
 
 /** Hard fails → D/C badge. Soft fails (timeout/black) stay recoverable. */
 export function isHardCaptureFail(failReason) {
@@ -275,7 +301,7 @@ export async function captureStreamFrame(url, { playbackBusy = false } = {}) {
                 }, { once: true });
 
                 if (useHls && Hls && (Hls.isSupported?.() !== false)) {
-                    const hls = new Hls(CAPTURE_HLS_CONFIG);
+                    const hls = new Hls(captureHlsConfig(playbackBusy));
                     session.hls = hls;
                     try {
                         hls.autoLevelEnabled = false;
