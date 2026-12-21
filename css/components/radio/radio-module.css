@@ -16,12 +16,17 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    width: calc(340px * var(--radio-scale, 1));
-    height: calc(260px * var(--radio-scale, 1));
-    min-width: calc(280px * var(--radio-scale, 1));
+    /* Shared geometry fallback: the radio is 1× the remote box (REMOTE_BASE_W=260,
+     * RADIO_BASE_H=200 in js/ui/moduleScaleResize.js). The old 340/260/280/200
+     * values were the pre-unification design and made the dialog render wider
+     * than the remote (min-width 280px beat the JS inline 260px width). */
+    width: calc(260px * var(--radio-scale, 1));
+    height: calc(200px * var(--radio-scale, 1));
+    min-width: calc(260px * var(--radio-scale, 1));
     min-height: calc(200px * var(--radio-scale, 1));
-    max-width: calc(100vw - 0.5rem);
-    max-height: calc(100vh - 0.5rem);
+    /* Mirror the remote dialog clamps (they account for VIEW_PAD = 24). */
+    max-width: calc(100vw - 3rem);
+    max-height: calc(100vh - 3rem);
     background: var(--tv-bg-secondary, #141829);
     border: 1px solid var(--tv-border, #2A2E3A);
     border-radius: calc(18px * var(--radio-scale, 1));
@@ -106,7 +111,9 @@
     display: flex;
     flex-direction: column;
     gap: calc(4px * var(--radio-scale, 1));
-    padding: calc(2px * var(--radio-scale, 1)) calc(12px * var(--radio-scale, 1)) calc(6px * var(--radio-scale, 1));
+    /* Side padding reduced (12px → 4px) so the 248px cassette fits inside the
+     * 260px tile, matching the remote's width budget. */
+    padding: calc(2px * var(--radio-scale, 1)) calc(4px * var(--radio-scale, 1)) calc(6px * var(--radio-scale, 1));
     height: calc(100% - 36px * var(--radio-scale, 1));
     box-sizing: border-box;
     background: transparent;
@@ -130,14 +137,18 @@
     cursor: pointer;
 }
 
-/* Station rocker — right gutter of cassette; always visible (unlike tile hover rockers).
- * Mirrored to the right edge and lifted one rocker row so it sits beside the
- * cassette's label row, clear of the transport keys below. */
+/* Station rocker — above the transport/mute row, kept inside the cassette's
+ * band (vertically within the cassette, horizontally within its span).
+ * Always visible (unlike tile hover rockers). */
 .radio-module__station-rocker.tv-player-tile__rocker {
     position: absolute;
     left: auto;
-    right: calc(2px * var(--radio-scale, 1));
-    top: calc(22px * var(--radio-scale, 1));
+    /* The cassette's right edge sits ~5px inside the window edge; anchor the
+     * rocker there instead of the window edge so it stays within the cassette. */
+    right: calc(5px * var(--radio-scale, 1));
+    /* Lifted: its bottom (10px + 3*22px = 76px) stays clearly above the
+     * transport row (top ≈ 94px) and inside the cassette's vertical band. */
+    top: calc(10px * var(--radio-scale, 1));
     transform: none;
     z-index: 2;
     opacity: 1;

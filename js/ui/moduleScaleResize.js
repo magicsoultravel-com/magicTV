@@ -29,8 +29,10 @@ export const REMOTE_BASE_H = 560;
 /** Radio = 1× remote width → 260×200 at scale 1. */
 export const RADIO_BASE_W = REMOTE_BASE_W;
 export const RADIO_BASE_H = 200;
-/** The radio carries readable text + tap targets: below 65% it stops working. */
-export const RADIO_SCALE_MIN = 0.65;
+/** The radio shares the remote's scale range so the radio floor (1× base at
+ * SCALE_MIN) equals the remote's minimum width — the radio tile never renders
+ * wider than the remote, at any scale. */
+export const RADIO_SCALE_MIN = SCALE_MIN;
 export const RADIO_SCALE_RANGE = Object.freeze({ min: RADIO_SCALE_MIN, max: SCALE_MAX });
 /**
  * Pre-unification radio design width. Only used to read *width-only* persisted

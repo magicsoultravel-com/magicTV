@@ -531,7 +531,7 @@ function normalizeChannelPicker(raw) {
     return normalizeRemoteModule(null, raw);
 }
 
-/** Floating radio module geometry (CSS px) + uniform scale 0.65–1.5. */
+/** Floating radio module geometry (CSS px) + uniform scale 0.5–1.5. */
 function normalizeRadioModule(raw) {
     const src = raw && typeof raw === 'object' ? raw : null;
     if (!src) return null;

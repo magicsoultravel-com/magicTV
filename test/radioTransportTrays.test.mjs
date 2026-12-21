@@ -123,15 +123,16 @@ test('trays use the tile popout recipe: animate up, open on hover and focus', ()
     assert.match(css, /\.radio-module__controls\s*\{[^}]*z-index:\s*3/s, 'controls paint above the rocker');
 });
 
-test('the station rocker moved to the right gutter, one row up', () => {
+test('the station rocker sits above the transport row, inside the cassette band', () => {
     const rocker = css.match(/\.radio-module__station-rocker\.tv-player-tile__rocker\s*\{([^}]*)\}/);
     assert.ok(rocker, 'station rocker rule exists');
     assert.match(rocker[1], /left:\s*auto/, 'no longer pinned to the left');
-    assert.match(rocker[1], /right:\s*calc\(2px \* var\(--radio-scale, 1\)\)/, 'mirrored to the right');
-    assert.match(rocker[1], /top:\s*calc\(22px \* var\(--radio-scale, 1\)\)/, 'lifted one rocker row');
+    assert.match(rocker[1], /right:\s*calc\(5px \* var\(--radio-scale, 1\)\)/, 'anchored inside the cassette span');
+    assert.match(rocker[1], /top:\s*calc\(10px \* var\(--radio-scale, 1\)\)/, 'lifted clear of the transport row');
+    assert.doesNotMatch(rocker[1], /top:\s*calc\(22px/, 'no longer parked one rocker row up');
 
     const menu = css.match(/\.chan-bind-menu\.radio-module__station-bind-menu\s*\{([^}]*)\}/);
     assert.ok(menu, 'bind menu rule exists');
-    assert.match(menu[1], /right:\s*calc\(100% \+ 0\.35rem\)/, 'menu opens leftward from the right gutter');
+    assert.match(menu[1], /right:\s*calc\(100% \+ 0\.35rem\)/, 'bind menu still opens leftward');
     assert.match(menu[1], /left:\s*auto/, 'no leftward overflow');
 });
