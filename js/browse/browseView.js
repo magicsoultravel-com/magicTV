@@ -17,7 +17,8 @@ let deps = {
     runBrowseTransition: (mutate) => {
         mutate?.();
         return Promise.resolve();
-    }
+    },
+    syncChrome: () => {}
 };
 
 let scrollLoadingBound = false;
@@ -64,14 +65,15 @@ function setupScrollLoading() {
 }
 
 export const BrowseView = {
-    init({ appState, stampRefreshView, currentFilter, runBrowseTransition }) {
+    init({ appState, stampRefreshView, currentFilter, runBrowseTransition, syncChrome }) {
         deps = {
             appState,
             stampRefreshView,
             currentFilter,
             runBrowseTransition: typeof runBrowseTransition === 'function'
                 ? runBrowseTransition
-                : deps.runBrowseTransition
+                : deps.runBrowseTransition,
+            syncChrome: typeof syncChrome === 'function' ? syncChrome : deps.syncChrome
         };
     },
 
@@ -107,18 +109,42 @@ export const BrowseView = {
         }
     },
 
-    async refreshCountries() {
+    /**
+     * Load the country grid. `refresh: true` forces a network reload of the
+     * catalog (header refresh button on the countries level). Resolves true
+     * when fresh data was applied, false when a requested refresh failed — in
+     * that case the previous country tiles stay on screen untouched.
+     */
+    async refreshCountries({ refresh = false } = {}) {
         const appState = deps.appState;
+        const container = el('countries-container');
+        const previousStamp = TvProviderRegistry.getLastRefreshed();
+        if (refresh && container) container.classList.add('is-refreshing');
+        let ok = true;
         try {
-            appState.countries = await TvProviderRegistry.getCountries();
-            setCategoryNameMap(TvProviderRegistry.getCategoryNameMap());
-            deps.stampRefreshView('browseCountries', TvProviderRegistry.getLastRefreshed());
+            const countries = await TvProviderRegistry.getCountries({ refresh });
+            // A failed network load keeps serving the old catalog without
+            // bumping lastRefreshed — treat that as a failed refresh.
+            if (refresh && TvProviderRegistry.getLastRefreshed() === previousStamp) {
+                ok = false;
+                showAppToast('Refresh failed — check your connection');
+            } else {
+                appState.countries = countries;
+                setCategoryNameMap(TvProviderRegistry.getCategoryNameMap());
+                deps.stampRefreshView('browseCountries', TvProviderRegistry.getLastRefreshed());
+            }
         } catch (err) {
+            ok = false;
             console.error('Failed to load countries:', err);
-            showAppToast('Countries unavailable — check your connection');
+            showAppToast(refresh
+                ? 'Refresh failed — check your connection'
+                : 'Countries unavailable — check your connection');
+        } finally {
+            if (container) container.classList.remove('is-refreshing');
         }
         ListSort.syncCategoryFilterControls();
-        this.renderCountries();
+        if (ok || !refresh) this.renderCountries();
+        return ok;
     },
 
     renderCountries() {
@@ -160,6 +186,7 @@ export const BrowseView = {
         appState.browseHasMore = true;
         appState.browseSortDirty = false;
         appState.browseQuery = deps.currentFilter();
+        deps.syncChrome?.();
 
         const browsePanel = el('browse-panel');
         this.saveScroll();
@@ -366,6 +393,7 @@ export const BrowseView = {
             this.restoreScroll();
         }
         ListSort.syncSortControls();
+        deps.syncChrome?.();
     },
 
     showCountriesView() {
@@ -374,6 +402,7 @@ export const BrowseView = {
         void deps.runBrowseTransition(() => {
             appState.browseCountry = null;
             appState.countryFilter = deps.currentFilter();
+            deps.syncChrome?.();
             const countries = el('countries-container');
             const channels = el('channels-container');
             const backBtn = el('back-btn');

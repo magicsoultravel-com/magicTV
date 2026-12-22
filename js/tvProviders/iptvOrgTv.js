@@ -70,6 +70,129 @@ let catalogNetworkPromise = null;
 let categoryNameMap = new Map();
 let categoryMapPromise = null;
 
+// --- Catalog refresh progress ---------------------------------------------
+// A network reload downloads ~12 MB across five iptv-org files. Callers can
+// subscribe to byte-based progress so the UI can show a real progress bar
+// instead of an indefinite spinner.
+
+/**
+ * Typical byte sizes of the iptv-org API files, used as progress weights.
+ * The servers do not expose Content-Length to cross-origin JS, so the bar is
+ * weighted by these known-typical sizes; it pauses near the end if the real
+ * catalog grew and then completes, it never goes backwards.
+ */
+const CATALOG_FILE_WEIGHTS = {
+    channels: 8200000,
+    streams: 4000000,
+    countries: 20000,
+    categories: 3000,
+    blocklist: 80000
+};
+const CATALOG_TOTAL_WEIGHT = Object.values(CATALOG_FILE_WEIGHTS)
+    .reduce((sum, n) => sum + n, 0);
+
+/** Share of the bar spent downloading; the rest is processing + cache save. */
+const DOWNLOAD_SHARE = 0.85;
+const PROCESSED_SHARE = 0.96;
+
+/** @type {((progress: { fraction: number, label: string }) => void) | null} */
+let progressListener = null;
+/** file key → bytes received so far */
+let progressBytes = new Map();
+let lastEmittedFraction = -1;
+let lastEmittedPct = -1;
+
+/**
+ * Subscribe to catalog refresh progress (pass null to unsubscribe).
+ * Listener receives `{ fraction: 0..1, label: 'Downloading catalog' }`.
+ */
+export function setCatalogProgressListener(fn) {
+    progressListener = typeof fn === 'function' ? fn : null;
+    if (!progressListener) {
+        progressBytes = new Map();
+        lastEmittedFraction = -1;
+        lastEmittedPct = -1;
+    }
+}
+
+/**
+ * Notify the listener of progress. Byte updates are coalesced to one event per
+ * whole percent (the pill shows whole percents, and a 12 MB download would
+ * otherwise fire thousands of DOM updates); forced events mark phase changes.
+ */
+function emitCatalogProgress(fraction, label, { force = false } = {}) {
+    if (!progressListener) return;
+    const clamped = Math.max(0, Math.min(1, Number(fraction) || 0));
+    // Never let the bar move backwards (e.g. a file that exceeds its weight).
+    if (clamped < lastEmittedFraction) return;
+    const pct = Math.floor(clamped * 100);
+    if (!force && pct === lastEmittedPct) return;
+    lastEmittedFraction = clamped;
+    lastEmittedPct = pct;
+    try {
+        progressListener({ fraction: clamped, label });
+    } catch {
+        /* a broken listener must never abort the catalog load */
+    }
+}
+
+function downloadFraction() {
+    let sum = 0;
+    for (const [key, weight] of Object.entries(CATALOG_FILE_WEIGHTS)) {
+        sum += Math.min(progressBytes.get(key) || 0, weight);
+    }
+    return CATALOG_TOTAL_WEIGHT > 0 ? Math.min(1, sum / CATALOG_TOTAL_WEIGHT) : 1;
+}
+
+function reportDownloadBytes(key, received) {
+    if (!progressListener) return;
+    const weight = CATALOG_FILE_WEIGHTS[key] || 0;
+    progressBytes.set(key, Math.min(received, weight));
+    emitCatalogProgress(downloadFraction() * DOWNLOAD_SHARE, 'Downloading catalog');
+}
+
+/**
+ * Read a JSON response body while counting bytes for the progress bar.
+ * Falls back to res.json() when the response has no readable stream (older
+ * runtimes and lightweight test doubles). Each chunk read is bounded by the
+ * catalog timeout, so a connection that dies mid-download cannot hang.
+ */
+async function readJsonWithProgress(res, key, timeoutLabel) {
+    if (!res?.body || typeof res.body.getReader !== 'function') {
+        return res.json();
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    const weight = CATALOG_FILE_WEIGHTS[key] || 0;
+    let text = '';
+    let received = 0;
+    let reported = 0;
+    try {
+        for (;;) {
+            const { done, value } = await withTimeout(reader.read(), catalogFetchTimeoutMs, timeoutLabel);
+            if (done) break;
+            if (value && value.byteLength) {
+                text += decoder.decode(value, { stream: true });
+                received += value.byteLength;
+                // Report in ~64 KB batches; emitCatalogProgress throttles further.
+                if (received - reported >= 64000 || received >= weight) {
+                    reported = received;
+                    reportDownloadBytes(key, received);
+                }
+            }
+        }
+        text += decoder.decode();
+    } finally {
+        try {
+            reader.cancel?.();
+        } catch {
+            /* stream already closed */
+        }
+    }
+    reportDownloadBytes(key, received);
+    return JSON.parse(text);
+}
+
 // Cache-first forever: the app boots straight from history (even when the
 // cached catalog is stale) and only talks to the network when the user taps
 // the refresh arrow in the tab bar. No auto-refetch on site reload.
@@ -200,6 +323,11 @@ async function readCachedCatalog(refresh) {
 }
 
 async function fetchCatalogFromNetwork() {
+    progressBytes = new Map();
+    lastEmittedFraction = -1;
+    lastEmittedPct = -1;
+    emitCatalogProgress(0, 'Starting refresh', { force: true });
+
     const [channelsRes, streamsRes, countriesRes, categoriesRes, blocklistRes] = await Promise.all([
         withTimeout(fetch(IPTV_CHANNELS_URL), catalogFetchTimeoutMs, 'channels'),
         withTimeout(fetch(IPTV_STREAMS_URL), catalogFetchTimeoutMs, 'streams'),
@@ -212,12 +340,22 @@ async function fetchCatalogFromNetwork() {
         throw new Error('Could not load iptv-org catalog');
     }
 
-    const channels = await channelsRes.json();
-    const streams = await streamsRes.json();
-    const countries = countriesRes.ok ? await countriesRes.json() : [];
-    const categories = categoriesRes.ok ? await categoriesRes.json() : [];
-    const blocklistRaw = blocklistRes.ok ? await blocklistRes.json() : [];
+    // Bodies are read in parallel so progress tracks aggregate bytes received.
+    const [channels, streams, countries, categories, blocklistRaw] = await Promise.all([
+        readJsonWithProgress(channelsRes, 'channels', 'channels-body'),
+        readJsonWithProgress(streamsRes, 'streams', 'streams-body'),
+        countriesRes.ok
+            ? readJsonWithProgress(countriesRes, 'countries', 'countries-body').catch(() => [])
+            : [],
+        categoriesRes.ok
+            ? readJsonWithProgress(categoriesRes, 'categories', 'categories-body').catch(() => [])
+            : [],
+        blocklistRes.ok
+            ? readJsonWithProgress(blocklistRes, 'blocklist', 'blocklist-body').catch(() => [])
+            : []
+    ]);
 
+    emitCatalogProgress(DOWNLOAD_SHARE, 'Updating countries & counts', { force: true });
     applyCategoryNames(categories);
 
     const blocklist = new Set();
@@ -276,11 +414,15 @@ async function fetchCatalogFromNetwork() {
         }))
         .sort((a, b) => b.stationcount - a.stationcount);
 
+    emitCatalogProgress(DOWNLOAD_SHARE + (PROCESSED_SHARE - DOWNLOAD_SHARE) / 2, 'Updating countries & counts', { force: true });
+
     const categoryNames = Object.fromEntries(categoryNameMap);
     const catalog = hydrateCatalog({ channels: channelsOut, countryList, categoryNames });
+    emitCatalogProgress(PROCESSED_SHARE, 'Saving offline copy', { force: true });
     await saveCachePayload({ channels: channelsOut, countryList, categoryNames });
     catalogMemory = catalog;
     lastRefreshedAt = Date.now();
+    emitCatalogProgress(1, 'Refresh complete', { force: true });
     return catalog;
 }
 
@@ -300,15 +442,23 @@ async function loadCatalog(refresh = false) {
     if (catalogNetworkPromise) return catalogNetworkPromise;
 
     // The network must NEVER hang (or throw through) a boot / search path.
-    // On any failure, serve an empty catalog so callers degrade to stubs and
-    // empty states; the next manual refresh (refresh=true) retries the network.
+    // On failure, keep the last good catalog when there is one (a failed manual
+    // refresh must not wipe the lists); otherwise serve an empty catalog so
+    // callers degrade to stubs and empty states. The next manual refresh
+    // (refresh=true) retries the network. lastRefreshedAt is only bumped by a
+    // successful fetch, so callers can tell that a refresh failed.
     catalogNetworkPromise = (async () => {
         try {
             const catalog = await fetchCatalogFromNetwork();
             catalogMemory = catalog;
             return catalog;
         } catch (err) {
-            console.warn('[magicTV] Catalog network load failed; using empty catalog:', err?.message || err);
+            const fallback = catalogMemory && catalogMemory !== EMPTY_CATALOG ? catalogMemory : null;
+            console.warn(
+                `[magicTV] Catalog network load failed; ${fallback ? 'keeping previous catalog' : 'using empty catalog'}:`,
+                err?.message || err
+            );
+            if (fallback) return fallback;
             catalogMemory = EMPTY_CATALOG;
             return EMPTY_CATALOG;
         }

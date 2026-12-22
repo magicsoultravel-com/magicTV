@@ -2,8 +2,10 @@
 import { TvPlayer } from './tvPlayer.js';
 import { TvProviderRegistry } from './tvProviders/registry.js';
 import { channelKey, parseChannelKey } from './tvProviders/channelShape.js';
+import { setCatalogProgressListener } from './tvProviders/iptvOrgTv.js';
 import { el, els } from './tvUtils.js';
 import { showAppToast } from './ui/toast.js';
+import { startRefreshProgress } from './ui/refreshProgress.js';
 import { TvPip } from './tvPip.js';
 import { TileFrames } from './tileFrames.js';
 import { SettingsStore } from './storage/settingsStore.js';
@@ -499,16 +501,18 @@ function bindCatalogLayout() {
 }
 
 /** Browser header quick action — refresh the page the user is on.
- * Visible only on per-country browse + favorites + recents (never on the
- * countries list). Restores the deleted `refresh-btn` behavior (9007e54 →
- * removed in 4edc59d), scoped to the new browser module header. */
+ * Visible on TV browse (countries list = global refresh of countries +
+ * channel counts; inside a country = refresh that channel list), favorites,
+ * recents, and the radio stations level. Restores the deleted `refresh-btn`
+ * behavior (9007e54 → removed in 4edc59d), scoped to the new browser module
+ * header. */
 function isBrowserRefreshableView() {
     if (appState.activeTab === 'favorites') return true;
     if (appState.activeTab === 'recents') return true;
     if (appState.catalogMode === 'radio') {
         return appState.activeTab === 'browse' && RadioBrowseView.getBrowseLevel?.() === 'stations';
     }
-    return appState.activeTab === 'browse' && appState.browseCountry != null;
+    return appState.activeTab === 'browse';
 }
 
 function syncBrowserRefreshBtn() {
@@ -519,7 +523,9 @@ function syncBrowserRefreshBtn() {
     if (!visible) return;
     if (!btn.innerHTML) btn.innerHTML = ACTION_ICONS.refresh;
     const where = appState.activeTab === 'browse'
-        ? (appState.browseCountry || 'this country')
+        ? (appState.catalogMode === 'radio'
+            ? (appState.browseCountry || 'this country')
+            : (appState.browseCountry || 'countries'))
         : appState.activeTab;
     const label = `Refresh ${where}`;
     btn.title = label;
@@ -534,28 +540,62 @@ async function handleBrowserRefresh() {
     browserRefreshInFlight = true;
     const btn = el('browser-refresh-btn');
     btn?.classList.add('is-loading');
-    showAppToast('Refreshing…');
+    let progress = null;
     try {
         const tab = appState.activeTab;
         const viewKey = currentRefreshKey();
         if (appState.catalogMode === 'radio') {
+            showAppToast('Refreshing…');
             RadioBrowseView.refresh();
             showAppToast('✅ Refreshed');
             return;
         }
+        // Every TV refresh reloads the iptv-org catalog (~12 MB) — show real
+        // byte progress in a persistent pill instead of a toast that vanishes
+        // before the download finishes.
+        const previousStamp = TvProviderRegistry.getLastRefreshed();
+        progress = startRefreshProgress('Refreshing catalog');
+        setCatalogProgressListener(({ fraction, label }) => {
+            progress?.update({ fraction, label });
+        });
+
         if (tab === 'browse') {
-            await BrowseView.refreshBrowseCountry();
-            stampRefreshView(viewKey);
-            const grid = activeChannelGrid();
-            if (grid) await TileFrames.refresh(grid, { viewKey });
+            if (appState.browseCountry == null) {
+                // Countries level = global refresh: reload the catalog and
+                // repaint the country tiles + their channel counts. The same
+                // download refreshes every country's channel list.
+                const ok = await BrowseView.refreshCountries({ refresh: true });
+                if (!ok) return; // refreshCountries already showed the error toast
+                stampRefreshView('browseCountries', TvProviderRegistry.getLastRefreshed());
+            } else {
+                await BrowseView.refreshBrowseCountry();
+                if (TvProviderRegistry.getLastRefreshed() === previousStamp) {
+                    showAppToast('Refresh failed — check your connection');
+                    return;
+                }
+                stampRefreshView(viewKey, TvProviderRegistry.getLastRefreshed());
+                const grid = activeChannelGrid();
+                if (grid) await TileFrames.refresh(grid, { viewKey });
+            }
         } else if (tab === 'favorites') {
+            // Nothing stored = no network reload, so no stamp change to check.
+            const hadItems = (appState.favoritesList || []).length > 0;
             await ChannelGrid.refreshFavorites(true);
-            stampRefreshView('favorites');
+            if (hadItems && TvProviderRegistry.getLastRefreshed() === previousStamp) {
+                showAppToast('Refresh failed — check your connection');
+                return;
+            }
+            stampRefreshView('favorites', TvProviderRegistry.getLastRefreshed());
             const grid = activeChannelGrid();
             if (grid) await TileFrames.refresh(grid, { viewKey: 'favorites' });
         } else if (tab === 'recents') {
+            const hadItems = (appState.recentsList || []).length > 0;
             await ChannelGrid.refreshRecents(true);
-            stampRefreshView('recents');
+            if (hadItems && TvProviderRegistry.getLastRefreshed() === previousStamp) {
+                showAppToast('Refresh failed — check your connection');
+                return;
+            }
+            stampRefreshView('recents', TvProviderRegistry.getLastRefreshed());
             const grid = activeChannelGrid();
             if (grid) await TileFrames.refresh(grid, { viewKey: 'recents' });
         }
@@ -563,6 +603,8 @@ async function handleBrowserRefresh() {
     } catch {
         showAppToast('Refresh failed — try again');
     } finally {
+        setCatalogProgressListener(null);
+        progress?.finish();
         browserRefreshInFlight = false;
         btn?.classList.remove('is-loading');
         syncBrowserRefreshBtn();
@@ -1000,7 +1042,8 @@ async function init() {
             appState,
             stampRefreshView,
             currentFilter,
-            runBrowseTransition: withBrowseDrillTransition
+            runBrowseTransition: withBrowseDrillTransition,
+            syncChrome: syncBrowserRefreshBtn
         });
         PlayerChrome.init({ appState });
         HiddenChannelsSettings.init({

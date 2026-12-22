@@ -215,6 +215,12 @@ body.dock-ui-opening .channel-tile.is-playing::after {
     gap: var(--tv-grid-gap);
     margin-bottom: var(--tv-spacing-lg);
     flex-shrink: 0;
+    transition: opacity 0.15s ease;
+}
+
+/* While a catalog refresh runs, the old tiles stay visible but dimmed. */
+.country-grid.is-refreshing {
+    opacity: 0.55;
 }
 
 /* overflow & scroll */

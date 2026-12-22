@@ -150,6 +150,51 @@ html.is-booting #toast-container {
     transform: translateY(0);
 }
 
+/* Catalog refresh progress pill — same bottom-right toast stack, fill bar. */
+.refresh-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 13rem;
+    max-width: min(22rem, calc(100vw - 2rem));
+    margin-top: var(--tv-spacing-sm);
+    padding: var(--tv-spacing-sm) var(--tv-spacing-md);
+    border-radius: var(--tv-radius-sm);
+    border: 1px solid var(--tv-border);
+    background: var(--tv-bg-secondary);
+    color: var(--tv-text-primary);
+    box-shadow: var(--tv-shadow-sm);
+    font-size: 0.875rem;
+    line-height: 1.35;
+    opacity: 0;
+    transform: translateY(0.35rem);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.refresh-progress.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.refresh-progress__label {
+    font-variant-numeric: tabular-nums;
+}
+
+.refresh-progress__track {
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tv-text-primary) 16%, transparent);
+    overflow: hidden;
+}
+
+.refresh-progress__bar {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--tv-main-2, #00FF88);
+    transition: width 0.2s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .boot-screen__canvas {
         opacity: 0.35;
@@ -158,6 +203,15 @@ html.is-booting #toast-container {
     .app-toast {
         transition: none;
         transform: none;
+    }
+
+    .refresh-progress {
+        transition: none;
+        transform: none;
+    }
+
+    .refresh-progress__bar {
+        transition: none;
     }
 }
 
