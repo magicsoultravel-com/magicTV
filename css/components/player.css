@@ -204,43 +204,9 @@
     animation: tv-swap-fade-in 240ms ease forwards;
 }
 
-/* Rotation (Rotate TVs) — travelling-picture transition.
-   Incoming pictures stay hidden while their snapshot clone flies across the
-   mosaic; the live <video> is revealed when the clone lands on its tile. */
+/* Surface cross-fade — the playback surface fades as a stream attaches. */
 .tv-player-tile .tv-playback-surface {
     transition: opacity 0.16s ease;
-}
-
-.tv-player-tile.is-rotate-arriving .tv-playback-surface,
-.tv-player-tile.is-rotate-arriving .tv-player-tile__poster {
-    opacity: 0;
-}
-
-.tv-rotate-clone {
-    position: fixed;
-    margin: 0;
-    pointer-events: none;
-    overflow: hidden;
-    background: #000;
-    border: 1px solid color-mix(in srgb, var(--tv-primary, #00FFFF) 45%, transparent);
-    border-radius: 8px;
-    box-shadow: 0 0 22px color-mix(in srgb, var(--tv-primary, #00FFFF) 28%, transparent);
-    transform: translate(0, 0) scale(1, 1);
-    transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
-}
-
-.tv-rotate-clone img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .tv-rotate-clone {
-        transition: none;
-    }
 }
 
 /* Channel-switch animations (corner ↔ center) */
@@ -1447,15 +1413,7 @@
     min-width: 34px;
 }
 
-.tv-player-video {
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    background: #000;
-    display: block;
-}
-
-/* Legacy single-surface selectors kept for older references */
+/* Playback surface: the tile's video box (letterboxed, overflow-clipped). */
 .tv-playback-surface {
     position: relative;
     width: 100%;
@@ -1477,18 +1435,6 @@
     object-fit: contain;
     background: #000;
     display: block;
-}
-
-.tv-player-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--tv-spacing-sm) var(--tv-spacing-md);
-    gap: var(--tv-spacing-lg);
-    background: transparent;
-    border-top: none;
-    flex-wrap: wrap;
-    flex-shrink: 0;
 }
 
 .tv-controls__btn {
@@ -1587,35 +1533,7 @@
     color: var(--tv-main-3-flip);
 }
 
-/* Compact volume section */
-.tv-controls__volume {
-    display: flex;
-    align-items: center;
-    gap: var(--tv-spacing-xs);
-}
-
-.tv-controls__volume-pct {
-    font-size: 0.7rem;
-    color: var(--tv-text-secondary);
-    min-width: 2.5em;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-.tv-controls__info {
-    display: flex;
-    align-items: center;
-    gap: var(--tv-spacing-sm);
-    font-size: 0.7rem;
-    color: var(--tv-text-secondary);
-    font-variant-numeric: tabular-nums;
-}
-
 /* Screen switcher strip on the right side of the bottom controls bar */
-.tv-controls__volume {
-    margin-right: auto;
-}
-
 .tv-controls__screens {
     display: flex;
     align-items: center;
@@ -1969,37 +1887,6 @@
     display: none !important;
 }
 
-.tv-controls__volume-slider {
-    width: 60px;
-    height: 4px;
-    background: var(--tv-border-light);
-    border-radius: 2px;
-    appearance: none;
-    -webkit-appearance: none;
-    outline: none;
-}
-
-.tv-controls__volume-slider::-webkit-slider-thumb {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 12px;
-    height: 12px;
-    background: var(--tv-primary);
-    border-radius: 50%;
-    cursor: pointer;
-    box-shadow: 0 0 6px color-mix(in srgb, var(--tv-primary) 50%, transparent);
-}
-
-.tv-controls__volume-slider::-moz-range-thumb {
-    width: 12px;
-    height: 12px;
-    background: var(--tv-primary);
-    border-radius: 50%;
-    cursor: pointer;
-    border: none;
-    box-shadow: 0 0 6px color-mix(in srgb, var(--tv-primary) 50%, transparent);
-}
-
 /* Favorite button in player controls */
 .tv-controls__fav-btn {
     font-size: 1.2rem;
@@ -2010,11 +1897,6 @@
     text-shadow: 0 0 8px color-mix(in srgb, var(--tv-main-3-flip) 60%, transparent);
 }
 
-.tv-controls__actions {
-    display: flex;
-    gap: var(--tv-spacing-sm);
-}
-
 /* Letterbox / empty-screen fills become see-through when enabled in Appearance.
    --tv-empty-space-transparency is 0–1 (0%–100% transparent). */
 html[data-tv-empty-space-transparent="true"] .tv-player-tile,
@@ -2023,9 +1905,7 @@ html[data-tv-empty-space-transparent="true"] .tv-playback-surface,
 html[data-tv-empty-space-transparent="true"] .tv-player-tile .tv-playback-surface video,
 html[data-tv-empty-space-transparent="true"] .tv-playback-surface video,
 html[data-tv-empty-space-transparent="true"] .tv-player-tile__empty,
-html[data-tv-empty-space-transparent="true"] .tv-player-tile__poster,
-html[data-tv-empty-space-transparent="true"] .tv-rotate-clone,
-html[data-tv-empty-space-transparent="true"] .tv-player-video {
+html[data-tv-empty-space-transparent="true"] .tv-player-tile__poster {
     background: rgb(0 0 0 / calc(1 - var(--tv-empty-space-transparency, 1)));
 }
 

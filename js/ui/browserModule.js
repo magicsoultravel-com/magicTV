@@ -93,10 +93,6 @@ function dockTabEl() {
     return el('browser-dock-tab');
 }
 
-function stagingEl() {
-    return el('remote-module-staging');
-}
-
 function viewportSize() {
     return readViewportSize();
 }

@@ -409,10 +409,6 @@ export function snapshotSince(since) {
     return null;
 }
 
-export function currentDisplaySeq() {
-    return displaySeq;
-}
-
 /**
  * Display-role init: remember deps, broadcast a snapshot whenever player
  * state changes (`tv:state_changed` is emitted by every TvPlayer action),
@@ -495,10 +491,6 @@ export function getLinkToken() {
 
 export function setLinkToken(token) {
     writeStored(TOKEN_KEY, token || '');
-}
-
-export function isRemoteConnected() {
-    return Boolean(remoteState?.connected);
 }
 
 async function linkFetch(path, { method = 'GET', body = null, timeoutMs = 0 } = {}) {
@@ -1333,10 +1325,4 @@ export function initRemoteLink() {
     }
     schedulePoll(0);
     return remoteState;
-}
-
-export function stopRemoteLink() {
-    if (!remoteState) return;
-    remoteState.stopped = true;
-    clearTimeout(remoteState.timer);
 }

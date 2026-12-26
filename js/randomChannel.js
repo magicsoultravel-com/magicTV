@@ -6,7 +6,7 @@
 import { TvProviderRegistry } from './tvProviders/registry.js';
 import { HiddenChannels } from './storage/hiddenChannels.js';
 import { channelKey } from './tvProviders/channelShape.js';
-import { MultiView, SLOT_SCREEN_LABELS } from './multiView.js';
+import { MultiView } from './multiView.js';
 import { countryFlagEmoji } from './tvUtils.js';
 import { showAppToast } from './ui/toast.js';
 
@@ -82,10 +82,6 @@ function channelLabel(candidate) {
     return flag ? `${flag} ${name}` : name;
 }
 
-function slotLabel(slotId) {
-    return SLOT_SCREEN_LABELS[slotId] || slotId;
-}
-
 /**
  * Play a random channel from any country on the given slot.
  * Keeps the current stream playing until the new channel is confirmed on the
@@ -139,74 +135,4 @@ export async function playRandomChannel(slotId, options = {}) {
 
     deps.showAppToast('Could not find a working random channel');
     return false;
-}
-
-/**
- * Play a random channel on every enabled TV screen in parallel.
- * No screen is swapped until its own staging buffer confirms the pick is
- * playing. Uses a shared attempted-key set so the same channel is not picked
- * for multiple screens in the same shuffle.
- * @param {string[]} [slotIds] defaults to all enabled slots
- * @param {{ maxAttempts?: number, deps?: object }} [options]
- * @returns {Promise<number>} number of screens that successfully started
- */
-export async function playRandomChannels(slotIds, options = {}) {
-    const deps = {
-        registry: TvProviderRegistry,
-        hiddenChannels: HiddenChannels,
-        multiView: MultiView,
-        showAppToast,
-        ...options.deps
-    };
-
-    let ids = (slotIds || []).filter(Boolean);
-    if (!ids.length) {
-        ids = Object.entries(deps.multiView.slots || {})
-            .filter(([, slot]) => slot?.enabled)
-            .map(([id]) => id);
-    }
-    if (!ids.length) return 0;
-
-    const maxAttemptsPerSlot = Math.max(1, Math.min(10, options.maxAttempts || DEFAULT_MAX_ATTEMPTS));
-    const countries = await deps.registry.getCountries();
-    const attemptedKeys = new Set();
-
-    const picks = [];
-    for (const id of ids) {
-        const player = deps.multiView.slots?.[id]?.player
-            || (id === 'center' ? deps.multiView.getPrimary?.() : null);
-        const currentKey = player?.channel ? channelKey(player.channel) : '';
-        let pick = null;
-        for (let attempt = 0; attempt < maxAttemptsPerSlot; attempt += 1) {
-            pick = await pickRandomCandidate(currentKey, attemptedKeys, deps, countries);
-            if (!pick) break;
-            const key = channelKey(pick.candidate);
-            attemptedKeys.add(key);
-            break;
-        }
-        picks.push({ id, ...pick });
-    }
-
-    const results = await Promise.all(picks.map(async ({ id, candidate }) => {
-        if (!candidate) {
-            deps.showAppToast(`No random channel found for TV ${slotLabel(id)}`);
-            return false;
-        }
-
-        const label = channelLabel(candidate);
-        deps.showAppToast(`Tuning TV ${slotLabel(id)} to ${label}…`);
-        const ok = await deps.multiView.playChannelSafe(id, candidate);
-        if (ok) {
-            deps.showAppToast(`TV ${slotLabel(id)} playing: ${label}`);
-        }
-        return ok;
-    }));
-
-    const successCount = results.filter(Boolean).length;
-    if (successCount === 0) {
-        deps.showAppToast('Could not find any working random channels');
-    } else if (successCount < ids.length) {
-        deps.showAppToast(`Random channels playing on ${successCount}/${ids.length} TVs`);
-    }
-    return successCount;
 }

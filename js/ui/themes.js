@@ -36,22 +36,6 @@ export const THEME_CSS_VARS = {
     'text-muted': '--tv-text-muted'
 };
 
-export const THEME_COLOR_LABELS = {
-    'main-1': 'Main 1',
-    'main-1-flip': 'Main 1 flip',
-    'main-2': 'Main 2',
-    'main-2-flip': 'Main 2 flip',
-    'main-3': 'Main 3',
-    'main-3-flip': 'Main 3 flip',
-    bg: 'Background',
-    'bg-secondary': 'Background secondary',
-    border: 'Border',
-    'border-light': 'Border light',
-    'text-primary': 'Text primary',
-    'text-secondary': 'Text secondary',
-    'text-muted': 'Text muted'
-};
-
 export const DEFAULT_THEME_ID = 'miami-vice';
 export const DEFAULT_FONT_ID = 'system';
 

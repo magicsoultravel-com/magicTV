@@ -31,7 +31,6 @@ import { GuidePanel } from './ui/guidePanel.js';
 import { WingPanel } from './ui/wingPanel.js';
 import { isSplit } from './ui/moduleLayout.js';
 import { BROWSER_TABS, isBrowserCatalogTab } from './ui/catalogModeEntry.js';
-import { warmGuideIndex } from './epg/epgService.js';
 
 import { ACTION_ICONS, CARD_ICONS } from './ui/icons.js';
 import { ListSort, setCategoryNameMap } from './ui/listSort.js';
@@ -1181,7 +1180,6 @@ async function init() {
 
         await countriesPromise;
         await radioCountriesPromise;
-        warmGuideIndex().catch(() => {});
     } catch (err) {
         console.warn('[magicTV] Boot failed; revealing UI with safe defaults:', err);
         try {

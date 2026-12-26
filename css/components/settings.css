@@ -93,13 +93,6 @@ details.settings-section > summary::-webkit-details-marker {
     user-select: none;
 }
 
-.settings-section__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--tv-spacing-sm);
-}
-
 .settings-section--collapsible > summary {
     list-style: none;
     cursor: pointer;
@@ -291,33 +284,6 @@ details.settings-section > summary::-webkit-details-marker {
 .settings-color::-webkit-color-swatch {
     border: none;
     border-radius: 2px;
-}
-
-.settings-toggle {
-    width: 44px;
-    height: 24px;
-    background: var(--tv-border-light);
-    border: none;
-    border-radius: 12px;
-    cursor: pointer;
-    position: relative;
-    transition: var(--tv-transition);
-}
-
-.settings-toggle.is-active {
-    background: var(--tv-primary);
-}
-
-.settings-toggle::after {
-    content: '';
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    background: var(--tv-bg);
-    border-radius: 50%;
-    top: 2px;
-    left: 2px;
-    transition: var(--tv-transition);
 }
 
 /* ===== APPEARANCE SETTINGS ===== */
@@ -718,27 +684,6 @@ html[data-channel-layout="list"] .channel-grid .favorite-folder-tile__delete-btn
     .tv-content {
         padding: var(--tv-spacing-sm);
     }
-
-    .tv-controls__volume {
-        display: none;
-    }
-
-    .tv-controls__info {
-        font-size: 0.65rem;
-    }
-}
-
-/* Short viewports: phones, landscape, and "Request desktop site" (wide CSS
-   width but phone height). Width-only breakpoints miss that case. */
-@media (max-height: 720px) {
-    .tv-player-controls {
-        padding: 0.35rem var(--tv-spacing-sm);
-        gap: var(--tv-spacing-sm);
-    }
-
-    .tv-controls__info {
-        display: none;
-    }
 }
 
 @media (max-height: 560px) {
@@ -754,10 +699,6 @@ html[data-channel-layout="list"] .channel-grid .favorite-folder-tile__delete-btn
     .tv-header-channel-flag {
         font-size: 18px;
     }
-}
-
-.settings-toggle.is-active::after {
-    left: 22px;
 }
 
 .empty-state {

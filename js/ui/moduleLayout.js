@@ -92,10 +92,6 @@ export function isSplit() {
     return layout.mode === 'split';
 }
 
-export function isJoined() {
-    return layout.mode === 'joined';
-}
-
 export function setReconcileHandler(fn) {
     reconcileFn = typeof fn === 'function' ? fn : null;
 }

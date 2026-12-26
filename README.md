@@ -44,7 +44,7 @@ cd /path/to/magicTV
 npm test            # or: node --test
 ```
 
-36 tests cover:
+102 test files cover the app; highlights:
 
 | File | Covers |
 |------|--------|
@@ -62,6 +62,8 @@ npm test            # or: node --test
 | `test/youtubeRelated.test.mjs` | Piped/Invidious payload parsers, provider + attempt ordering, host health cooldown, positive/negative cache TTL, in-flight de-dupe, timeout degradation |
 | `test/youtubeChrome.test.mjs` | Prev/next/tray markup contract, tray thumbnails + escaping, `is-youtube` CSS gating, settings markup/bindings |
 | `test/mosaicYouTube.test.mjs` | YouTube-mode lifecycle (one live tile, detach/restore, swap) + queue stepping, tray jump, ENDED auto-advance |
+| `test/settingsStructure.test.mjs` | Settings tab markup: Appearance / Preferences / About tabs, Appearance → Remote → Transitions stacking, control order down to the previews, Remote quick-preview rows, select/label font-size match, balanced `<div>`s |
+| `test/settingsTabs.test.mjs` | `initSettingsTabs`: first tab active, click switches button + panel, outside clicks ignored, missing bar / detached root tolerated |
 
 ## 📁 Project Structure
 
@@ -119,7 +121,8 @@ magicTV/
 │   └── ui/
 │       ├── icons.js       # SVG icon constants
 │       ├── toast.js       # Toast notifications
-│       └── clipboard.js   # Copy to clipboard
+│       ├── clipboard.js   # Copy to clipboard
+│       └── settingsTabs.js # Settings tab navigation (Appearance / Preferences / About)
 ├── test/                  # Node built-in test suite
 └── assets/
 │   └── brand/
@@ -219,7 +222,7 @@ Opening a magicTV deep link resolves the channel from the active catalog and pla
 ### Settings
 Open via the remote/browser **Settings** tab (`#settings-panel`). The panel is tabularized into three tabs; only the active tab's subsections are shown:
 
-- **Appearance** (tab: **Appearance**) — stacks **Appearance** (Theme, font, color groups, text size (default 75%), tile/list width (default 120px), active-tile (default Wave), visited accents (default Accent 2 / undistinguished), remote opacity & idle fade, remote texture, live preview; **Reset to defaults** under the preview) and **Transitions** (Channel-switch and catalog view transitions, default: Random)
+- **Appearance** (tab: **Appearance**) — stacks **Appearance** (Theme, font, color groups, text size (default 75%), tile/list width (default 120px), active-tile (default Wave), visited accents (default Accent 2 / undistinguished), then the live Tile/List preview with **Reset to defaults** underneath), **Remote** (remote texture, module opacity, button shape, auto-hide UI when idle plus idle delay & fade duration, then a two-row quick preview) and **Transitions** (Channel-switch and catalog view transitions, default: Random)
 - **Preferences** (tab: **Preferences**) — stacks Header (header modes), Clock (Clock style), YouTube, Radio, Playback (Buffer size 5–120s; max recents / previous channels 0–500 or unlimited), Most watched (collapsible watch-time stats with refresh/clear), Visited Channels and Hidden Channels (browse and restore/remove entries by country; hover a hidden TV tile and hit its refresh icon to **check if the stream is still online**)
 - **About** (tab: **About**) — stacks Storage (counts and quota estimate) and About (version)
 

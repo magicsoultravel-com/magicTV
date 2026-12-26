@@ -12,9 +12,6 @@ export const PRELOAD_STALL_MS = 8000;
 /** Absolute wall-clock cap so a wedged warm cannot hang forever. */
 export const PRELOAD_MAX_WAIT_MS = 120000;
 
-/** @deprecated Use PRELOAD_STALL_MS — kept for tests importing the old name. */
-export const PRELOAD_TIMEOUT_MS = PRELOAD_STALL_MS;
-
 /** Lightweight buffer — enough for first frame, not full playback buffer. */
 export const PRELOAD_HLS_CONFIG = {
     enableWorker: true,

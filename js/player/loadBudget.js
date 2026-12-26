@@ -17,9 +17,6 @@
 /** Max simultaneous offscreen prefetch <video>s across ALL slots. */
 export const PREFETCH_CONCURRENT_VIDEOS = 2;
 
-/** Max warm targets per slot (adjacent channels cached per direction). */
-export const PREFETCH_WARM_PER_SLOT = 2;
-
 /** Prefetch does not start while a slot is actively loading/buffering. */
 export function isAnySlotConstrained() {
     return loadConstraints.size > 0;
@@ -235,13 +232,6 @@ export function setHealBudgetContext(ctx = {}) {
     healBudgetContext = {
         yieldActive: ctx.yieldActive === true,
         playingIds: Array.isArray(ctx.playingIds) ? ctx.playingIds.slice() : []
-    };
-}
-
-export function getHealBudgetContext() {
-    return {
-        yieldActive: healBudgetContext.yieldActive === true,
-        playingIds: healBudgetContext.playingIds.slice()
     };
 }
 

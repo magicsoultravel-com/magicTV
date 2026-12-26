@@ -28,10 +28,6 @@ export function getYouTubeApi() {
     return api?.Player ? api : null;
 }
 
-export function isYouTubeApiReady() {
-    return Boolean(getYouTubeApi());
-}
-
 /**
  * Resolve once `window.YT.Player` exists (loads the script on first call).
  * Rejects on timeout / missing DOM. Safe to call repeatedly.
@@ -110,9 +106,4 @@ export function loadYouTubeIframeApi({ timeoutMs = 15000, doc } = {}) {
     });
 
     return apiPromise;
-}
-
-/** Test seam — forget the cached loader promise. */
-export function resetYouTubeApiLoader() {
-    apiPromise = null;
 }

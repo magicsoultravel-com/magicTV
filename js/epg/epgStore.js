@@ -3,7 +3,6 @@
  */
 import { IndexedDBStore } from '../storage/indexedDbStore.js';
 
-const FEED_PREFIX = 'magictv_epg_feed:';
 const INDEX_PREFIX = 'magictv_epg_index:';
 const MAP_PREFIX = 'magictv_epg_map:';
 const CORS_PREFIX = 'magictv_epg_cors:';
@@ -16,14 +15,6 @@ const CORS_NEGATIVE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function safeKey(s) {
     return String(s || '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 120);
-}
-
-export async function getFeedCache(url) {
-    return IndexedDBStore.get(`${FEED_PREFIX}${safeKey(url)}`);
-}
-
-export async function setFeedCache(url, payload) {
-    await IndexedDBStore.set(`${FEED_PREFIX}${safeKey(url)}`, payload);
 }
 
 export async function getChannelIndexCache(key) {

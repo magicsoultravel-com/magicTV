@@ -1,6 +1,6 @@
 /** Settings panel tab navigation — Appearance / Preferences / About tabs. */
 
-export function initSettingsTabs(root = document) {
+export function initSettingsTabs(root = (typeof document !== 'undefined' ? document : null)) {
     if (typeof root?.querySelector !== 'function') return;
     const bar = root.querySelector('.settings-tab-bar');
     if (!bar) return;

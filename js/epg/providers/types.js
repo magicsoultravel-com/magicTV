@@ -18,8 +18,3 @@
  * @property {(channel: object) => boolean} supports
  * @property {(channel: object, opts?: { dayOffset?: number, nowMs?: number }) => Promise<EpgResult>} resolveProgrammes
  */
-
-/** @param {string} channelKey */
-export function mappingKey(channelKey, providerId) {
-    return `${channelKey}:${providerId}`;
-}

@@ -5,8 +5,6 @@ import { fetchViaChain, attachNowNext } from './providers/registry.js';
 import { programmesForDay, localDayBounds } from './xmltvParser.js';
 import { channelKey } from '../tvProviders/channelShape.js';
 
-export const FEED_TTL_MS = 6 * 60 * 60 * 1000;
-
 const NOW_NEXT_TTL_MS = 45_000;
 /** @type {Map<string, Promise<object>>} */
 const inflightNowNext = new Map();
@@ -47,14 +45,6 @@ export async function getNowNext(channel, nowMs = Date.now(), opts = {}) {
 
 /**
  * @param {object} channel
- * @returns {Promise<import('./providers/types.js').EpgResult>}
- */
-export async function fetchChannelProgrammes(channel) {
-    return fetchViaChain(channel);
-}
-
-/**
- * @param {object} channel
  * @param {{ dayOffset?: number, nowMs?: number }} [opts]
  */
 export async function getSchedule(channel, opts = {}) {
@@ -69,8 +59,4 @@ export async function getSchedule(channel, opts = {}) {
     const bounds = localDayBounds(nowMs, dayOffset);
     const dayProgrammes = programmesForDay(result.programmes, bounds.start, bounds.end);
     return { ...result, dayProgrammes, dayStart: bounds.start, dayEnd: bounds.end };
-}
-
-export async function warmGuideIndex() {
-    /* legacy no-op — epg.pw indexes load on demand */
 }

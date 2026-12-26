@@ -45,15 +45,3 @@ export function queryAllInApp(selector) {
     }
     return out;
 }
-
-export function getAppDocumentForElement(node) {
-    return node?.ownerDocument || document;
-}
-
-export function getAppBodyForElement(anchor) {
-    return getAppDocumentForElement(anchor).body || document.body;
-}
-
-export function getAppWindowForElement(anchor) {
-    return getAppDocumentForElement(anchor).defaultView || window;
-}

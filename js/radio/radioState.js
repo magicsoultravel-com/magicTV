@@ -4,8 +4,6 @@
 import { migrateFavoriteRef } from './stationShape.js';
 
 export const RADIO_STATE_KEY = 'magictv_radio_state';
-/** @deprecated Prefer DEFAULT_RADIO_RECENTS_CAP / getRadioRecentsCap() */
-export const RADIO_RECENTS_CAP = 20;
 export const DEFAULT_RADIO_RECENTS_CAP = 20;
 export const RADIO_RECENTS_CAP_MIN = 0;
 export const RADIO_RECENTS_CAP_MAX = 500;

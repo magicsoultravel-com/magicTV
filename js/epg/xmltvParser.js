@@ -1,5 +1,6 @@
 /**
- * XMLTV parsing — works in browser (DOMParser) and Node (regex fallback).
+ * XMLTV programme helpers — date resolution, day windows, now/next and
+ * display formatting. Feed parsing lives with the feed providers.
  */
 
 /** @typedef {{ channelId: string, title: string, start: number, stop: number, desc?: string }} Programme */
@@ -65,122 +66,6 @@ export function pickNowNext(programmes, nowMs = Date.now()) {
         next = sorted.find((p) => p.start > nowMs) || null;
     }
     return { current, next };
-}
-
-function extractAttr(attrs, name) {
-    const re = new RegExp(`${name}=["']([^"']*)["']`, 'i');
-    const m = attrs.match(re);
-    return m ? m[1] : '';
-}
-
-function extractTagContent(block, tag) {
-    const re = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i');
-    const m = block.match(re);
-    if (!m) return '';
-    return m[1]
-        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-        .replace(/<[^>]+>/g, '')
-        .trim();
-}
-
-/**
- * Regex-based XMLTV parse (Node-safe).
- * @param {string} xml
- * @returns {Map<string, Programme[]>}
- */
-export function parseXmltvRegex(xml) {
-    /** @type {Map<string, Programme[]>} */
-    const byChannel = new Map();
-    if (!xml || typeof xml !== 'string') return byChannel;
-
-    const re = /<programme\s+([^>]+)>([\s\S]*?)<\/programme>/gi;
-    let m;
-    while ((m = re.exec(xml)) !== null) {
-        const attrs = m[1];
-        const body = m[2];
-        const channelId = extractAttr(attrs, 'channel');
-        const start = parseXmltvDate(extractAttr(attrs, 'start'));
-        const stop = parseXmltvDate(extractAttr(attrs, 'stop'));
-        const title = extractTagContent(body, 'title');
-        if (!channelId || !Number.isFinite(start) || !Number.isFinite(stop) || !title) continue;
-
-        const prog = { channelId, title, start, stop, desc: extractTagContent(body, 'desc') || undefined };
-        if (!byChannel.has(channelId)) byChannel.set(channelId, []);
-        byChannel.get(channelId).push(prog);
-    }
-
-    for (const list of byChannel.values()) {
-        list.sort((a, b) => a.start - b.start);
-    }
-    return byChannel;
-}
-
-/**
- * DOMParser-based parse (browser).
- * @param {string} xml
- * @returns {Map<string, Programme[]>}
- */
-export function parseXmltvDom(xml) {
-    /** @type {Map<string, Programme[]>} */
-    const byChannel = new Map();
-    if (typeof DOMParser === 'undefined') return parseXmltvRegex(xml);
-
-    const doc = new DOMParser().parseFromString(xml, 'text/xml');
-    const nodes = doc.querySelectorAll('programme');
-    nodes.forEach((node) => {
-        const channelId = node.getAttribute('channel') || '';
-        const start = parseXmltvDate(node.getAttribute('start') || '');
-        const stop = parseXmltvDate(node.getAttribute('stop') || '');
-        const titleEl = node.querySelector('title');
-        const title = titleEl?.textContent?.trim() || '';
-        const descEl = node.querySelector('desc');
-        const desc = descEl?.textContent?.trim() || undefined;
-        if (!channelId || !Number.isFinite(start) || !Number.isFinite(stop) || !title) return;
-
-        const prog = { channelId, title, start, stop, desc };
-        if (!byChannel.has(channelId)) byChannel.set(channelId, []);
-        byChannel.get(channelId).push(prog);
-    });
-
-    for (const list of byChannel.values()) {
-        list.sort((a, b) => a.start - b.start);
-    }
-    return byChannel;
-}
-
-/** @param {string} xml */
-export function parseXmltv(xml) {
-    return parseXmltvDom(xml);
-}
-
-/**
- * Resolve programmes for an iptv-org channel id using feed aliases.
- * @param {Map<string, Programme[]>} byChannel
- * @param {string} channelId
- * @param {string} [feed]
- */
-export function programmesForChannel(byChannel, channelId, feed) {
-    if (!byChannel || !channelId) return [];
-
-    const candidates = [channelId];
-    if (feed) {
-        candidates.push(`${channelId}@${feed}`);
-        candidates.push(`${channelId}.${feed}`);
-    }
-
-    for (const id of candidates) {
-        const list = byChannel.get(id);
-        if (list?.length) return list;
-    }
-
-    // Case-insensitive fallback
-    const lower = channelId.toLowerCase();
-    for (const [id, list] of byChannel.entries()) {
-        if (id.toLowerCase() === lower || id.toLowerCase().startsWith(`${lower}@`)) {
-            return list;
-        }
-    }
-    return [];
 }
 
 /**

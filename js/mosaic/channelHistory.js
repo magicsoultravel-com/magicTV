@@ -148,11 +148,6 @@ export function stepSlotChannelForward(slotId, currentKey) {
     return key;
 }
 
-/** @deprecated Use stepSlotChannelBack — kept for older call sites/tests. */
-export function popSlotChannelHistory(slotId) {
-    return stepSlotChannelBack(slotId, null);
-}
-
 /** Trim all slot stacks to the current recents cap (no-op when unlimited). */
 export function trimAllSlotChannelHistory() {
     const cap = getRecentsCap();

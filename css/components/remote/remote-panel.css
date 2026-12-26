@@ -1084,12 +1084,6 @@ body:not(.remote-mini-floating) #remote-panel .remote-panel__grid .radio-tray__p
    hover and sizes — now lives in the single unified block near the top of
    this file; bare class selectors cover the keypad and every footer scope.) */
 
-.remote-panel__volume {
-    width: 100%;
-    min-width: 0;
-    margin-right: 0;
-}
-
 .remote-panel__nav-btn.is-pink-active {
     color: var(--tv-secondary, #e879a9);
     background: color-mix(in srgb, currentColor var(--btn-tint-active), var(--remote-btn-face));

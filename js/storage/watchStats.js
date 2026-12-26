@@ -2,7 +2,7 @@
  * Per-channel healthy watch-time accumulation (local only).
  * Credits seconds only when callers flush open accrual windows.
  */
-import { loadPlayerState, savePlayerState, normalizeWatchStatsMeta } from './playerState.js';
+import { loadPlayerState, savePlayerState } from './playerState.js';
 import { channelKey, migrateFavoriteRef } from '../tvProviders/channelShape.js';
 import { WEBSTREAM_PROVIDER_ID } from '../webstream/webStreamLinks.js';
 
@@ -123,12 +123,6 @@ export function addWatchSeconds(key, seconds, channel = null) {
     map.set(migrated, existing);
     pruneCache();
     scheduleWatchStatsPersist();
-}
-
-export function reloadWatchStatsCache() {
-    cache = new Map(
-        loadPlayerState().watchStatsMeta.map((e) => [e.key, { ...e }])
-    );
 }
 
 export function getWatchSeconds(key) {

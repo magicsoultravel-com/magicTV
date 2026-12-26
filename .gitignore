@@ -1,4 +1,5 @@
 node_modules/
+.guides_sample.json
 android/local.properties
 android/app/build/
 android/build/
