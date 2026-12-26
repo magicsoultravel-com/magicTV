@@ -928,434 +928,455 @@
             
                                 <div id="settings-panel" class="tv-panel">
                                     <div class="settings-panel">
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.5" y="2" width="9" height="2.2" rx="0.4" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.5 6.5h3M2.5 8.8h5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Header</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="header-mode-select">Header</label>
-                                                <select id="header-mode-select" aria-label="Header">
-                                                    <option value="full">Full header</option>
-                                                    <option value="colorMark" selected>Color mark</option>
-                                                    <option value="greyMark">Grey mark</option>
-                                                    <option value="greyMarkBehind">Grey mark (behind)</option>
-                                                </select>
+                                        <div class="settings-tab-bar" role="tablist" aria-label="Settings sections">
+                                            <button type="button" class="settings-tab-btn is-active" id="settings-tab-appearance" data-settings-tab="appearance" role="tab" aria-selected="true" aria-controls="settings-appearance-panel">Appearance</button>
+                                            <button type="button" class="settings-tab-btn" id="settings-tab-preferences" data-settings-tab="preferences" role="tab" aria-selected="false" aria-controls="settings-preferences-panel">Preferences</button>
+                                            <button type="button" class="settings-tab-btn" id="settings-tab-about" data-settings-tab="about" role="tab" aria-selected="false" aria-controls="settings-about-panel">About</button>
+                                        </div>
+
+                                        <div class="settings-tab-panel" id="settings-appearance-panel" data-settings-tab="appearance" role="tabpanel" aria-labelledby="settings-tab-appearance">
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M6 1.8a4.2 4.2 0 1 0 0 8.4c.7 0 1-.4 1-1 0-.4-.2-.7-.2-1.1 0-.8.7-1.5 1.5-1.5H9a2.2 2.2 0 0 0 0-4.4 4.1 4.1 0 0 0-3 0z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><circle cx="4.2" cy="5" r="0.7" fill="currentColor"/><circle cx="6" cy="3.8" r="0.7" fill="currentColor"/><circle cx="7.8" cy="5" r="0.7" fill="currentColor"/></svg> Appearance</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="theme-select">Theme</label>
+                                                    <div class="settings-section__control">
+                                                        <select id="theme-select" aria-label="Theme"></select>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" id="font-picker-label" for="font-picker-trigger">Font</label>
+                                                    <div class="settings-section__control">
+                                                        <div class="settings-font-picker" id="font-picker">
+                                                            <button type="button" class="settings-font-picker__trigger" id="font-picker-trigger" aria-labelledby="font-picker-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="font-picker-menu">
+                                                                <span class="settings-font-picker__current" id="font-picker-current">System</span>
+                                                            </button>
+                                                            <div class="settings-font-picker__menu is-hidden" id="font-picker-menu" role="listbox" aria-labelledby="font-picker-label"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-color-group">
+                                                    <div class="settings-color-group__title">Accents</div>
+                                                    <div class="settings-section__item">
+                                                        <label class="settings-section__label" for="theme-color-main-1">Main 1, 2, 3</label>
+                                                        <div class="settings-section__control">
+                                                            <input type="color" class="settings-color" id="theme-color-main-1" value="#00FFFF">
+                                                            <input type="color" class="settings-color" id="theme-color-main-2" value="#00FF88">
+                                                            <input type="color" class="settings-color" id="theme-color-main-3" value="#FF00FF">
+                                                        </div>
+                                                    </div>
+                                                    <div class="settings-section__item">
+                                                        <label class="settings-section__label" for="theme-color-main-1-flip">Flip 1, 2, 3</label>
+                                                        <div class="settings-section__control">
+                                                            <input type="color" class="settings-color" id="theme-color-main-1-flip" value="#FF00FF">
+                                                            <input type="color" class="settings-color" id="theme-color-main-2-flip" value="#FF00FF">
+                                                            <input type="color" class="settings-color" id="theme-color-main-3-flip" value="#00FFFF">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-color-group">
+                                                    <div class="settings-color-group__title">Backgrounds</div>
+                                                    <div class="settings-section__item">
+                                                        <label class="settings-section__label" for="theme-color-bg">Primary / Secondary</label>
+                                                        <div class="settings-section__control">
+                                                            <input type="color" class="settings-color" id="theme-color-bg" value="#0A0E27">
+                                                            <input type="color" class="settings-color" id="theme-color-bg-secondary" value="#141829">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-color-group">
+                                                    <div class="settings-color-group__title">Borders</div>
+                                                    <div class="settings-section__item">
+                                                        <label class="settings-section__label" for="theme-color-border">Normal / Light</label>
+                                                        <div class="settings-section__control">
+                                                            <input type="color" class="settings-color" id="theme-color-border" value="#2A2E3A">
+                                                            <input type="color" class="settings-color" id="theme-color-border-light" value="#3A3E4A">
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-color-group">
+                                                    <div class="settings-color-group__title">Text</div>
+                                                    <div class="settings-section__item">
+                                                        <label class="settings-section__label" for="theme-color-text-primary">Primary, secondary, muted</label>
+                                                        <div class="settings-section__control">
+                                                            <input type="color" class="settings-color" id="theme-color-text-primary" value="#FFFFFF">
+                                                            <input type="color" class="settings-color" id="theme-color-text-secondary" value="#B3B3B3">
+                                                            <input type="color" class="settings-color" id="theme-color-text-muted" value="#737373">
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="text-size-slider">Text Size</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="text-size-slider" min="8" max="18" step="1" value="12" aria-valuetext="75%">
+                                                        <span class="settings-value" id="text-size-value">75%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="tile-width-slider">Tile Width</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="tile-width-slider" min="100" max="300" step="10" value="120" aria-valuetext="120px">
+                                                        <span class="settings-value" id="tile-width-value">120px</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="active-tile-select">Active Tile</label>
+                                                    <select id="active-tile-select" aria-label="Active tile indicator style">
+                                                        <option value="none">None</option>
+                                                        <option value="wave" selected>Scrolling dotted wave</option>
+                                                        <option value="pulse">Pulse</option>
+                                                        <option value="visualizer">Visualizer</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="tv-empty-space-transparent">TV empty space transparency</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="tv-empty-space-transparent" aria-label="TV empty space transparency">
+                                                        <input type="range" class="settings-slider" id="tv-empty-space-transparency-slider" min="0" max="100" step="1" value="100" disabled aria-valuetext="100%" aria-label="TV empty space transparency amount">
+                                                        <span class="settings-value" id="tv-empty-space-transparency-value">100%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="visited-style-select">Visited accent</label>
+                                                    <select id="visited-style-select" aria-label="Visited channel accent style">
+                                                        <option value="undistinguished">Undistinguished</option>
+                                                        <option value="accent-1">Accent 1</option>
+                                                        <option value="accent-2" selected>Accent 2</option>
+                                                        <option value="accent-3">Accent 3</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="non-visited-style-select">Non-visited accent</label>
+                                                    <select id="non-visited-style-select" aria-label="Non-visited channel accent style">
+                                                        <option value="undistinguished" selected>Undistinguished</option>
+                                                        <option value="accent-1">Accent 1</option>
+                                                        <option value="accent-2">Accent 2</option>
+                                                        <option value="accent-3">Accent 3</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="list-width-slider">List Width</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="list-width-slider" min="100" max="300" step="10" value="120" aria-valuetext="120px">
+                                                        <span class="settings-value" id="list-width-value">120px</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="catalog-chrome-select">Catalog chrome</label>
+                                                    <select id="catalog-chrome-select" aria-label="Catalog chrome">
+                                                        <option value="wing" selected>Wing (default)</option>
+                                                        <option value="bar">Bottom bar</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-module-opacity-slider">Remote module opacity</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-module-opacity-slider" min="33" max="100" step="1" value="100" aria-valuetext="100%">
+                                                        <span class="settings-value" id="remote-module-opacity-value">100%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="screen-dim-slider">Screen dim</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="screen-dim-slider" min="0" max="80" step="1" value="0" aria-valuetext="0%">
+                                                        <span class="settings-value" id="screen-dim-value">0%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-fade-enabled">Auto-hide UI when idle</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="remote-idle-fade-enabled" checked aria-label="Auto-hide UI when idle">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="show-mosaic-watch-session">Show session play time on TVs</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="show-mosaic-watch-session" checked aria-label="Show session play time on TVs">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="show-mosaic-watch-total">Show total play time on TVs</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="show-mosaic-watch-total" checked aria-label="Show total play time on TVs">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-delay-slider">Idle delay before fade</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-idle-delay-slider" min="0" max="300" step="1" value="10" aria-valuetext="10s">
+                                                        <span class="settings-value" id="remote-idle-delay-value">10s</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-fade-slider">Idle fade duration</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-idle-fade-slider" min="1" max="120" step="1" value="10" aria-valuetext="10s">
+                                                        <span class="settings-value" id="remote-idle-fade-value">10s</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-texture-select">Remote texture</label>
+                                                    <div class="settings-section__control">
+                                                        <select id="remote-texture-select" class="settings-select" aria-label="Remote shell texture"></select>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-button-shape-select">Remote buttons</label>
+                                                    <div class="settings-section__control">
+                                                        <select id="remote-button-shape-select" class="settings-select" aria-label="Remote button shape"></select>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-preview">
+                                                    <div class="settings-preview__label">Preview</div>
+                                                    <div class="settings-preview__variants">
+                                                        <div class="settings-preview__variant">
+                                                            <div class="settings-preview__variant-label">Tile</div>
+                                                            <div class="settings-preview__tile-grid">
+                                                                <div id="appearance-preview-tile" class="channel-tile" role="presentation">
+                                                                    <div class="channel-tile__icon">
+                                                                        <div class="channel-tile__capture-frame">
+                                                                            <div class="channel-tile__letter-avatar" id="preview-avatar">P</div>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="channel-tile__body">
+                                                                        <h3 class="channel-tile__name" id="preview-name">Now Playing</h3>
+                                                                        <span class="channel-tile__flag" id="preview-flag"></span>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="settings-preview__variant">
+                                                            <div class="settings-preview__variant-label">List</div>
+                                                            <div class="settings-preview__list-grid">
+                                                                <div id="appearance-preview-list" class="channel-tile" role="presentation">
+                                                                    <div class="channel-tile__icon">
+                                                                        <div class="channel-tile__capture-frame">
+                                                                            <div class="channel-tile__letter-avatar" id="preview-list-avatar">P</div>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="channel-tile__body">
+                                                                        <h3 class="channel-tile__name" id="preview-list-name">Now Playing</h3>
+                                                                        <span class="channel-tile__flag" id="preview-list-flag"></span>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <button type="button" id="reset-appearance-btn" class="settings-reset-defaults-btn" aria-label="Reset appearance to defaults">Reset to defaults</button>
+                                                </div>
+                                            </div>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="6.2" rx="0.7" fill="none" stroke="currentColor" stroke-width="1"/><path d="M4.2 10.2h3.6M6 8.4v1.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Transitions</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="chan-switch-mode-select">Chan switch mode</label>
+                                                    <select id="chan-switch-mode-select" aria-label="Chan switch mode">
+                                                        <option value="classic">Classic</option>
+                                                        <option value="safeLoading">Safe Loading</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="swap-transition-select">Channel switch</label>
+                                                    <select id="swap-transition-select" aria-label="Channel switch transition"></select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="catalog-transition-select">View transition</label>
+                                                    <select id="catalog-transition-select" aria-label="View transition"></select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="shutdown-transition-select">Shutdown</label>
+                                                    <select id="shutdown-transition-select" aria-label="Shutdown animation"></select>
+                                                </div>
                                             </div>
                                         </div>
 
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 3.6v2.4l1.8 1.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Clock</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="tv-clock-style-select">Clock Style</label>
-                                                <select id="tv-clock-style-select" aria-label="Clock style"></select>
+                                        <div class="settings-tab-panel is-hidden" id="settings-preferences-panel" data-settings-tab="preferences" role="tabpanel" aria-labelledby="settings-tab-preferences">
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.5" y="2" width="9" height="2.2" rx="0.4" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.5 6.5h3M2.5 8.8h5" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Header</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="header-mode-select">Header</label>
+                                                    <select id="header-mode-select" aria-label="Header">
+                                                        <option value="full">Full header</option>
+                                                        <option value="colorMark" selected>Color mark</option>
+                                                        <option value="greyMark">Grey mark</option>
+                                                        <option value="greyMarkBehind">Grey mark (behind)</option>
+                                                    </select>
+                                                </div>
                                             </div>
-                                        </div>
-            
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M4.2 2.6v6.8L9.4 6 4.2 2.6z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg> Playback</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="buffer-size-select">Buffer Size</label>
-                                                <select id="buffer-size-select" aria-label="Buffer size">
-                                                    <option value="5">5s (Fast)</option>
-                                                    <option value="15">15s (Stable)</option>
-                                                    <option value="30" selected>30s (Very Stable)</option>
-                                                    <option value="60">60s</option>
-                                                    <option value="120">120s (Max)</option>
-                                                </select>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 3.6v2.4l1.8 1.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Clock</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="tv-clock-style-select">Clock Style</label>
+                                                    <select id="tv-clock-style-select" aria-label="Clock style"></select>
+                                                </div>
                                             </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="recents-cap-input">Max recents / previous channels (0–500)</label>
-                                                <div class="settings-section__control settings-section__control--stack">
-                                                    <input type="number" id="recents-cap-input" min="0" max="500" step="1" value="100" aria-label="Recent and previous channels limit (0 to 500)">
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.2" y="2.6" width="9.6" height="6.8" rx="1.7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.1 4.4 8 6 5.1 7.6V4.4z" fill="currentColor"/></svg> YouTube</h3>
+                                                <div class="settings-section__item">
                                                     <label class="settings-section__check">
-                                                        <input type="checkbox" id="recents-cap-unlimited" aria-label="Unlimited recents and previous channels">
-                                                        <span>Unlimited</span>
+                                                        <input type="checkbox" id="youtube-related-enabled" aria-label="Enable related videos and the video queue">
+                                                        <span>Related videos &amp; queue</span>
                                                     </label>
                                                 </div>
-                                            </div>
-                                                                                        <div class="settings-section__item">
-                                                <label class="settings-section__label" for="max-tvs-input">Max TVs (1–9)</label>
-                                                <div class="settings-section__control">
-                                                    <input type="number" id="max-tvs-input" min="1" max="9" step="1" value="6" aria-label="Maximum mosaic TVs (1 to 9)">
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="youtube-related-provider-select">Related source</label>
+                                                    <select id="youtube-related-provider-select" aria-label="Related video source">
+                                                        <option value="auto">Auto (Piped, then Invidious)</option>
+                                                        <option value="piped">Piped</option>
+                                                        <option value="invidious">Invidious</option>
+                                                    </select>
                                                 </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="tv-travel-tick-input">TV Travel tick (5–300s)</label>
-                                                <div class="settings-section__control">
-                                                    <input type="number" id="tv-travel-tick-input" min="5" max="300" step="1" value="15" aria-label="TV Travel interval in seconds (5 to 300). Quick waits this long between hops; Slow travels for this long each hop.">
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="youtube-related-instance-input">Invidious instance</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="url" id="youtube-related-instance-input" placeholder="https://invidious.example" aria-label="Invidious instance URL (blank uses the built-in one)">
+                                                    </div>
                                                 </div>
-                                            </div>
-<div class="settings-section__item">
-                                                <label class="settings-section__label" for="reattempt-interval-input">Reattempt interval (1–120s)</label>
-                                                <div class="settings-section__control">
-                                                    <input type="number" id="reattempt-interval-input" min="1" max="120" step="1" value="10" aria-label="Auto-reconnect interval in seconds (1 to 120)">
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="reattempts-input">Reattempts (0–20)</label>
-                                                <div class="settings-section__control">
-                                                    <input type="number" id="reattempts-input" min="0" max="20" step="1" value="5" aria-label="Auto-reconnect attempts (0 disables)">
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.2" y="2.6" width="9.6" height="6.8" rx="1.7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.1 4.4 8 6 5.1 7.6V4.4z" fill="currentColor"/></svg> YouTube</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__check">
-                                                    <input type="checkbox" id="youtube-related-enabled" aria-label="Enable related videos and the video queue">
-                                                    <span>Related videos &amp; queue</span>
-                                                </label>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="youtube-related-provider-select">Related source</label>
-                                                <select id="youtube-related-provider-select" aria-label="Related video source">
-                                                    <option value="auto">Auto (Piped, then Invidious)</option>
-                                                    <option value="piped">Piped</option>
-                                                    <option value="invidious">Invidious</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="youtube-related-instance-input">Invidious instance</label>
-                                                <div class="settings-section__control">
-                                                    <input type="url" id="youtube-related-instance-input" placeholder="https://invidious.example" aria-label="Invidious instance URL (blank uses the built-in one)">
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__check">
-                                                    <input type="checkbox" id="youtube-queue-auto-advance" aria-label="Auto-play the next video when one ends">
-                                                    <span>Auto-play next video</span>
-                                                </label>
-                                            </div>
-                                            <div class="settings-data-actions">
-                                                <button type="button" id="clear-youtube-history-btn" class="settings-reset-defaults-btn">Clear YouTube history</button>
-                                            </div>
-                                            <p class="settings-data-hint">Prev/next scroll the tile queue: this clip, the same channel, saved clips, then related videos from Piped or Invidious. Related lookups are cached for 6 hours.</p>
-                                        </div>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 18 14" width="12" height="10" focusable="false" aria-hidden="true"><path d="M3.2 5.2h11.6a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-1.4 1.4H3.2A1.4 1.4 0 0 1 1.8 11.8V6.6A1.4 1.4 0 0 1 3.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6.2" cy="9.2" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 5.2 8.6 1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg> Radio</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__check">
-                                                    <input type="checkbox" id="radio-enabled" aria-label="Enable Magic Radio">
-                                                    <span>Enable Magic Radio</span>
-                                                </label>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="radio-recents-cap-input">Max radio recents (0–500)</label>
-                                                <div class="settings-section__control settings-section__control--stack">
-                                                    <input type="number" id="radio-recents-cap-input" min="0" max="500" step="1" value="20" aria-label="Recent radio stations limit (0 to 500)">
+                                                <div class="settings-section__item">
                                                     <label class="settings-section__check">
-                                                        <input type="checkbox" id="radio-recents-cap-unlimited" aria-label="Unlimited radio recents">
-                                                        <span>Unlimited</span>
+                                                        <input type="checkbox" id="youtube-queue-auto-advance" aria-label="Auto-play the next video when one ends">
+                                                        <span>Auto-play next video</span>
                                                     </label>
                                                 </div>
+                                                <div class="settings-data-actions">
+                                                    <button type="button" id="clear-youtube-history-btn" class="settings-reset-defaults-btn">Clear YouTube history</button>
+                                                </div>
+                                                <p class="settings-data-hint">Prev/next scroll the tile queue: this clip, the same channel, saved clips, then related videos from Piped or Invidious. Related lookups are cached for 6 hours.</p>
                                             </div>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 18 14" width="12" height="10" focusable="false" aria-hidden="true"><path d="M3.2 5.2h11.6a1.4 1.4 0 0 1 1.4 1.4v5.2a1.4 1.4 0 0 1-1.4 1.4H3.2A1.4 1.4 0 0 1 1.8 11.8V6.6A1.4 1.4 0 0 1 3.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6.2" cy="9.2" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 5.2 8.6 1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg> Radio</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__check">
+                                                        <input type="checkbox" id="radio-enabled" aria-label="Enable Magic Radio">
+                                                        <span>Enable Magic Radio</span>
+                                                    </label>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="radio-recents-cap-input">Max radio recents (0–500)</label>
+                                                    <div class="settings-section__control settings-section__control--stack">
+                                                        <input type="number" id="radio-recents-cap-input" min="0" max="500" step="1" value="20" aria-label="Recent radio stations limit (0 to 500)">
+                                                        <label class="settings-section__check">
+                                                            <input type="checkbox" id="radio-recents-cap-unlimited" aria-label="Unlimited radio recents">
+                                                            <span>Unlimited</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M4.2 2.6v6.8L9.4 6 4.2 2.6z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg> Playback</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="buffer-size-select">Buffer Size</label>
+                                                    <select id="buffer-size-select" aria-label="Buffer size">
+                                                        <option value="5">5s (Fast)</option>
+                                                        <option value="15">15s (Stable)</option>
+                                                        <option value="30" selected>30s (Very Stable)</option>
+                                                        <option value="60">60s</option>
+                                                        <option value="120">120s (Max)</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="recents-cap-input">Max recents / previous channels (0–500)</label>
+                                                    <div class="settings-section__control settings-section__control--stack">
+                                                        <input type="number" id="recents-cap-input" min="0" max="500" step="1" value="100" aria-label="Recent and previous channels limit (0 to 500)">
+                                                        <label class="settings-section__check">
+                                                            <input type="checkbox" id="recents-cap-unlimited" aria-label="Unlimited recents and previous channels">
+                                                            <span>Unlimited</span>
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                                                                            <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="max-tvs-input">Max TVs (1–9)</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="number" id="max-tvs-input" min="1" max="9" step="1" value="6" aria-label="Maximum mosaic TVs (1 to 9)">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="tv-travel-tick-input">TV Travel tick (5–300s)</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="number" id="tv-travel-tick-input" min="5" max="300" step="1" value="15" aria-label="TV Travel interval in seconds (5 to 300). Quick waits this long between hops; Slow travels for this long each hop.">
+                                                    </div>
+                                                </div>
+    <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="reattempt-interval-input">Reattempt interval (1–120s)</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="number" id="reattempt-interval-input" min="1" max="120" step="1" value="10" aria-label="Auto-reconnect interval in seconds (1 to 120)">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="reattempts-input">Reattempts (0–20)</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="number" id="reattempts-input" min="0" max="20" step="1" value="5" aria-label="Auto-reconnect attempts (0 disables)">
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <details class="settings-section settings-section--collapsible" id="watch-stats-section">
+                                                <summary class="settings-section__summary">
+                                                    <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M6 1.2a4.8 4.8 0 1 0 0 9.6A4.8 4.8 0 0 0 6 1.2z" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 3.6v2.8l2 1.2" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg> Most watched</span>
+                                                    <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                                                </summary>
+                                                <div class="watch-stats-actions">
+                                                    <button type="button" id="refresh-watch-stats-btn" class="settings-reset-btn" aria-label="Refresh watch stats" title="Refresh watch stats"></button>
+                                                    <button type="button" id="clear-watch-stats-btn" class="settings-reset-btn" aria-label="Clear watch stats" title="Clear watch stats"></button>
+                                                </div>
+                                                <div id="watch-stats-list" class="watch-stats-list" aria-live="polite"></div>
+                                                <p id="watch-stats-empty" class="watch-stats-empty" style="font-size: 0.85rem; margin: 0; color: var(--tv-text-secondary);">No watch time recorded yet.</p>
+                                            </details>
+
+                                            <details class="settings-section settings-section--collapsible" id="visited-channels-section">
+                                                <summary class="settings-section__summary">
+                                                    <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 2v1.5M6 8.5V10M2 6h1.5M8.5 6H10M3.2 3.2l1.1 1.1M7.7 7.7l1.1 1.1M8.8 3.2l-1.1 1.1M4.3 7.7l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Visited Channels <span id="visited-channels-summary-count" class="settings-section__count"></span></span>
+                                                    <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                                                </summary>
+                                                <div class="settings-hidden-browser">
+                                                    <button type="button" id="visited-back-btn" class="settings-hidden-back-btn is-hidden" aria-label="Back to countries">← Back</button>
+                                                    <div id="visited-countries-container" class="country-grid settings-hidden-grid"></div>
+                                                    <div id="visited-channels-container" class="channel-grid settings-hidden-grid is-hidden"></div>
+                                                </div>
+                                            </details>
+
+                                            <details class="settings-section settings-section--collapsible" id="hidden-channels-section">
+                                                <summary class="settings-section__summary">
+                                                    <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M1.2 6s1.6-3.4 4.8-3.4S10.8 6 10.8 6s-1.6 3.4-4.8 3.4S1.2 6 1.2 6z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><circle cx="6" cy="6" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/></svg> Hidden Channels <span id="hidden-channels-summary-count" class="settings-section__count"></span></span>
+                                                    <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                                                </summary>
+                                                <div class="settings-hidden-browser">
+                                                    <button type="button" id="hidden-back-btn" class="settings-hidden-back-btn is-hidden" aria-label="Back to countries">← Back</button>
+                                                    <div id="hidden-countries-container" class="country-grid settings-hidden-grid"></div>
+                                                    <div id="hidden-channels-container" class="channel-grid settings-hidden-grid is-hidden"></div>
+                                                </div>
+                                            </details>
                                         </div>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="6.2" rx="0.7" fill="none" stroke="currentColor" stroke-width="1"/><path d="M4.2 10.2h3.6M6 8.4v1.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Transitions</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="chan-switch-mode-select">Chan switch mode</label>
-                                                <select id="chan-switch-mode-select" aria-label="Chan switch mode">
-                                                    <option value="classic">Classic</option>
-                                                    <option value="safeLoading">Safe Loading</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="swap-transition-select">Channel switch</label>
-                                                <select id="swap-transition-select" aria-label="Channel switch transition"></select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="catalog-transition-select">View transition</label>
-                                                <select id="catalog-transition-select" aria-label="View transition"></select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="shutdown-transition-select">Shutdown</label>
-                                                <select id="shutdown-transition-select" aria-label="Shutdown animation"></select>
-                                            </div>
-                                        </div>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M6 1.8a4.2 4.2 0 1 0 0 8.4c.7 0 1-.4 1-1 0-.4-.2-.7-.2-1.1 0-.8.7-1.5 1.5-1.5H9a2.2 2.2 0 0 0 0-4.4 4.1 4.1 0 0 0-3 0z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><circle cx="4.2" cy="5" r="0.7" fill="currentColor"/><circle cx="6" cy="3.8" r="0.7" fill="currentColor"/><circle cx="7.8" cy="5" r="0.7" fill="currentColor"/></svg> Appearance</h3>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="theme-select">Theme</label>
-                                                <div class="settings-section__control">
-                                                    <select id="theme-select" aria-label="Theme"></select>
+
+                                        <div class="settings-tab-panel is-hidden" id="settings-about-panel" data-settings-tab="about" role="tabpanel" aria-labelledby="settings-tab-about">
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><ellipse cx="6" cy="3" rx="3.6" ry="1.3" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.4 3v6c0 .7 1.6 1.3 3.6 1.3s3.6-.6 3.6-1.3V3M2.4 6c0 .7 1.6 1.3 3.6 1.3s3.6-.6 3.6-1.3" fill="none" stroke="currentColor" stroke-width="1"/></svg> Storage</h3>
+                                                <div id="storage-stats" class="settings-section__item" style="flex-direction:column;align-items:flex-start;gap:0.25rem;font-size:0.85rem;padding:0;color:var(--tv-text-secondary);">
+                                                    <span>Favorites: —</span>
+                                                    <span>Recents: —</span>
+                                                    <span>Hidden: —</span>
+                                                    <span>Visited: —</span>
+                                                    <span>localStorage: —</span>
+                                                    <span>Cache: —</span>
                                                 </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" id="font-picker-label" for="font-picker-trigger">Font</label>
-                                                <div class="settings-section__control">
-                                                    <div class="settings-font-picker" id="font-picker">
-                                                        <button type="button" class="settings-font-picker__trigger" id="font-picker-trigger" aria-labelledby="font-picker-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="font-picker-menu">
-                                                            <span class="settings-font-picker__current" id="font-picker-current">System</span>
-                                                        </button>
-                                                        <div class="settings-font-picker__menu is-hidden" id="font-picker-menu" role="listbox" aria-labelledby="font-picker-label"></div>
-                                                    </div>
+                                                <div class="settings-data-actions">
+                                                    <button type="button" id="export-user-data-btn" class="settings-reset-defaults-btn">Export user data</button>
+                                                    <button type="button" id="import-user-data-btn" class="settings-reset-defaults-btn">Import user data</button>
+                                                    <button type="button" id="flush-user-data-btn" class="settings-reset-defaults-btn">Flush user data</button>
+                                                    <button type="button" id="factory-reset-user-data-btn" class="settings-reset-defaults-btn">Factory reset</button>
+                                                    <input type="file" id="import-user-data-input" accept=".json,application/json" class="is-hidden" aria-hidden="true" tabindex="-1">
                                                 </div>
+                                                <p class="settings-data-hint">Export/import/flush cover favorites, settings, and session data. Tile previews and catalog caches stay unless you use Factory reset.</p>
                                             </div>
-                                            <div class="settings-color-group">
-                                                <div class="settings-color-group__title">Accents</div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="theme-color-main-1">Main 1, 2, 3</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="color" class="settings-color" id="theme-color-main-1" value="#00FFFF">
-                                                        <input type="color" class="settings-color" id="theme-color-main-2" value="#00FF88">
-                                                        <input type="color" class="settings-color" id="theme-color-main-3" value="#FF00FF">
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="theme-color-main-1-flip">Flip 1, 2, 3</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="color" class="settings-color" id="theme-color-main-1-flip" value="#FF00FF">
-                                                        <input type="color" class="settings-color" id="theme-color-main-2-flip" value="#FF00FF">
-                                                        <input type="color" class="settings-color" id="theme-color-main-3-flip" value="#00FFFF">
-                                                    </div>
-                                                </div>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 5.2v3.2M6 3.6h.01" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> About</h3>
+                                                <p style="font-size: 0.875rem; margin: 0; color: var(--tv-text-secondary);">magicTV v1.0</p>
                                             </div>
-                                            <div class="settings-color-group">
-                                                <div class="settings-color-group__title">Backgrounds</div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="theme-color-bg">Primary / Secondary</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="color" class="settings-color" id="theme-color-bg" value="#0A0E27">
-                                                        <input type="color" class="settings-color" id="theme-color-bg-secondary" value="#141829">
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="settings-color-group">
-                                                <div class="settings-color-group__title">Borders</div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="theme-color-border">Normal / Light</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="color" class="settings-color" id="theme-color-border" value="#2A2E3A">
-                                                        <input type="color" class="settings-color" id="theme-color-border-light" value="#3A3E4A">
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="settings-color-group">
-                                                <div class="settings-color-group__title">Text</div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="theme-color-text-primary">Primary, secondary, muted</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="color" class="settings-color" id="theme-color-text-primary" value="#FFFFFF">
-                                                        <input type="color" class="settings-color" id="theme-color-text-secondary" value="#B3B3B3">
-                                                        <input type="color" class="settings-color" id="theme-color-text-muted" value="#737373">
-                                                    </div>
-                                                </div>
-                                            </div>
-            
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="text-size-slider">Text Size</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="text-size-slider" min="8" max="18" step="1" value="12" aria-valuetext="75%">
-                                                    <span class="settings-value" id="text-size-value">75%</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="tile-width-slider">Tile Width</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="tile-width-slider" min="100" max="300" step="10" value="120" aria-valuetext="120px">
-                                                    <span class="settings-value" id="tile-width-value">120px</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="active-tile-select">Active Tile</label>
-                                                <select id="active-tile-select" aria-label="Active tile indicator style">
-                                                    <option value="none">None</option>
-                                                    <option value="wave" selected>Scrolling dotted wave</option>
-                                                    <option value="pulse">Pulse</option>
-                                                    <option value="visualizer">Visualizer</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="tv-empty-space-transparent">TV empty space transparency</label>
-                                                <div class="settings-section__control">
-                                                    <input type="checkbox" id="tv-empty-space-transparent" aria-label="TV empty space transparency">
-                                                    <input type="range" class="settings-slider" id="tv-empty-space-transparency-slider" min="0" max="100" step="1" value="100" disabled aria-valuetext="100%" aria-label="TV empty space transparency amount">
-                                                    <span class="settings-value" id="tv-empty-space-transparency-value">100%</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="visited-style-select">Visited accent</label>
-                                                <select id="visited-style-select" aria-label="Visited channel accent style">
-                                                    <option value="undistinguished">Undistinguished</option>
-                                                    <option value="accent-1">Accent 1</option>
-                                                    <option value="accent-2" selected>Accent 2</option>
-                                                    <option value="accent-3">Accent 3</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="non-visited-style-select">Non-visited accent</label>
-                                                <select id="non-visited-style-select" aria-label="Non-visited channel accent style">
-                                                    <option value="undistinguished" selected>Undistinguished</option>
-                                                    <option value="accent-1">Accent 1</option>
-                                                    <option value="accent-2">Accent 2</option>
-                                                    <option value="accent-3">Accent 3</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="list-width-slider">List Width</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="list-width-slider" min="100" max="300" step="10" value="120" aria-valuetext="120px">
-                                                    <span class="settings-value" id="list-width-value">120px</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="catalog-chrome-select">Catalog chrome</label>
-                                                <select id="catalog-chrome-select" aria-label="Catalog chrome">
-                                                    <option value="wing" selected>Wing (default)</option>
-                                                    <option value="bar">Bottom bar</option>
-                                                </select>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-module-opacity-slider">Remote module opacity</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="remote-module-opacity-slider" min="33" max="100" step="1" value="100" aria-valuetext="100%">
-                                                    <span class="settings-value" id="remote-module-opacity-value">100%</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="screen-dim-slider">Screen dim</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="screen-dim-slider" min="0" max="80" step="1" value="0" aria-valuetext="0%">
-                                                    <span class="settings-value" id="screen-dim-value">0%</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-idle-fade-enabled">Auto-hide UI when idle</label>
-                                                <div class="settings-section__control">
-                                                    <input type="checkbox" id="remote-idle-fade-enabled" checked aria-label="Auto-hide UI when idle">
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="show-mosaic-watch-session">Show session play time on TVs</label>
-                                                <div class="settings-section__control">
-                                                    <input type="checkbox" id="show-mosaic-watch-session" checked aria-label="Show session play time on TVs">
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="show-mosaic-watch-total">Show total play time on TVs</label>
-                                                <div class="settings-section__control">
-                                                    <input type="checkbox" id="show-mosaic-watch-total" checked aria-label="Show total play time on TVs">
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-idle-delay-slider">Idle delay before fade</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="remote-idle-delay-slider" min="0" max="300" step="1" value="10" aria-valuetext="10s">
-                                                    <span class="settings-value" id="remote-idle-delay-value">10s</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-idle-fade-slider">Idle fade duration</label>
-                                                <div class="settings-section__control">
-                                                    <input type="range" class="settings-slider" id="remote-idle-fade-slider" min="1" max="120" step="1" value="10" aria-valuetext="10s">
-                                                    <span class="settings-value" id="remote-idle-fade-value">10s</span>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-texture-select">Remote texture</label>
-                                                <div class="settings-section__control">
-                                                    <select id="remote-texture-select" class="settings-select" aria-label="Remote shell texture"></select>
-                                                </div>
-                                            </div>
-                                            <div class="settings-section__item">
-                                                <label class="settings-section__label" for="remote-button-shape-select">Remote buttons</label>
-                                                <div class="settings-section__control">
-                                                    <select id="remote-button-shape-select" class="settings-select" aria-label="Remote button shape"></select>
-                                                </div>
-                                            </div>
-                                            <div class="settings-preview">
-                                                <div class="settings-preview__label">Preview</div>
-                                                <div class="settings-preview__variants">
-                                                    <div class="settings-preview__variant">
-                                                        <div class="settings-preview__variant-label">Tile</div>
-                                                        <div class="settings-preview__tile-grid">
-                                                            <div id="appearance-preview-tile" class="channel-tile" role="presentation">
-                                                                <div class="channel-tile__icon">
-                                                                    <div class="channel-tile__capture-frame">
-                                                                        <div class="channel-tile__letter-avatar" id="preview-avatar">P</div>
-                                                                    </div>
-                                                                </div>
-                                                                <div class="channel-tile__body">
-                                                                    <h3 class="channel-tile__name" id="preview-name">Now Playing</h3>
-                                                                    <span class="channel-tile__flag" id="preview-flag"></span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                    <div class="settings-preview__variant">
-                                                        <div class="settings-preview__variant-label">List</div>
-                                                        <div class="settings-preview__list-grid">
-                                                            <div id="appearance-preview-list" class="channel-tile" role="presentation">
-                                                                <div class="channel-tile__icon">
-                                                                    <div class="channel-tile__capture-frame">
-                                                                        <div class="channel-tile__letter-avatar" id="preview-list-avatar">P</div>
-                                                                    </div>
-                                                                </div>
-                                                                <div class="channel-tile__body">
-                                                                    <h3 class="channel-tile__name" id="preview-list-name">Now Playing</h3>
-                                                                    <span class="channel-tile__flag" id="preview-list-flag"></span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <button type="button" id="reset-appearance-btn" class="settings-reset-defaults-btn" aria-label="Reset appearance to defaults">Reset to defaults</button>
-                                            </div>
-                                        </div>
-                                        <details class="settings-section settings-section--collapsible" id="hidden-channels-section">
-                                            <summary class="settings-section__summary">
-                                                <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M1.2 6s1.6-3.4 4.8-3.4S10.8 6 10.8 6s-1.6 3.4-4.8 3.4S1.2 6 1.2 6z" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/><circle cx="6" cy="6" r="1.4" fill="none" stroke="currentColor" stroke-width="1"/></svg> Hidden Channels <span id="hidden-channels-summary-count" class="settings-section__count"></span></span>
-                                                <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                                            </summary>
-                                            <div class="settings-hidden-browser">
-                                                <button type="button" id="hidden-back-btn" class="settings-hidden-back-btn is-hidden" aria-label="Back to countries">← Back</button>
-                                                <div id="hidden-countries-container" class="country-grid settings-hidden-grid"></div>
-                                                <div id="hidden-channels-container" class="channel-grid settings-hidden-grid is-hidden"></div>
-                                            </div>
-                                        </details>
-                                        <details class="settings-section settings-section--collapsible" id="visited-channels-section">
-                                            <summary class="settings-section__summary">
-                                                <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 2v1.5M6 8.5V10M2 6h1.5M8.5 6H10M3.2 3.2l1.1 1.1M7.7 7.7l1.1 1.1M8.8 3.2l-1.1 1.1M4.3 7.7l-1.1 1.1" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Visited Channels <span id="visited-channels-summary-count" class="settings-section__count"></span></span>
-                                                <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                                            </summary>
-                                            <div class="settings-hidden-browser">
-                                                <button type="button" id="visited-back-btn" class="settings-hidden-back-btn is-hidden" aria-label="Back to countries">← Back</button>
-                                                <div id="visited-countries-container" class="country-grid settings-hidden-grid"></div>
-                                                <div id="visited-channels-container" class="channel-grid settings-hidden-grid is-hidden"></div>
-                                            </div>
-                                        </details>
-                                        <details class="settings-section settings-section--collapsible" id="watch-stats-section">
-                                            <summary class="settings-section__summary">
-                                                <span class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><path d="M6 1.2a4.8 4.8 0 1 0 0 9.6A4.8 4.8 0 0 0 6 1.2z" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 3.6v2.8l2 1.2" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg> Most watched</span>
-                                                <span class="settings-section__chevron" aria-hidden="true"><svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.2 4.8 6 7.6 8.8 4.8" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-                                            </summary>
-                                            <div class="watch-stats-actions">
-                                                <button type="button" id="refresh-watch-stats-btn" class="settings-reset-btn" aria-label="Refresh watch stats" title="Refresh watch stats"></button>
-                                                <button type="button" id="clear-watch-stats-btn" class="settings-reset-btn" aria-label="Clear watch stats" title="Clear watch stats"></button>
-                                            </div>
-                                            <div id="watch-stats-list" class="watch-stats-list" aria-live="polite"></div>
-                                            <p id="watch-stats-empty" class="watch-stats-empty" style="font-size: 0.85rem; margin: 0; color: var(--tv-text-secondary);">No watch time recorded yet.</p>
-                                        </details>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><ellipse cx="6" cy="3" rx="3.6" ry="1.3" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.4 3v6c0 .7 1.6 1.3 3.6 1.3s3.6-.6 3.6-1.3V3M2.4 6c0 .7 1.6 1.3 3.6 1.3s3.6-.6 3.6-1.3" fill="none" stroke="currentColor" stroke-width="1"/></svg> Storage</h3>
-                                            <div id="storage-stats" class="settings-section__item" style="flex-direction:column;align-items:flex-start;gap:0.25rem;font-size:0.85rem;padding:0;color:var(--tv-text-secondary);">
-                                                <span>Favorites: —</span>
-                                                <span>Recents: —</span>
-                                                <span>Hidden: —</span>
-                                                <span>Visited: —</span>
-                                                <span>localStorage: —</span>
-                                                <span>Cache: —</span>
-                                            </div>
-                                            <div class="settings-data-actions">
-                                                <button type="button" id="export-user-data-btn" class="settings-reset-defaults-btn">Export user data</button>
-                                                <button type="button" id="import-user-data-btn" class="settings-reset-defaults-btn">Import user data</button>
-                                                <button type="button" id="flush-user-data-btn" class="settings-reset-defaults-btn">Flush user data</button>
-                                                <button type="button" id="factory-reset-user-data-btn" class="settings-reset-defaults-btn">Factory reset</button>
-                                                <input type="file" id="import-user-data-input" accept=".json,application/json" class="is-hidden" aria-hidden="true" tabindex="-1">
-                                            </div>
-                                            <p class="settings-data-hint">Export/import/flush cover favorites, settings, and session data. Tile previews and catalog caches stay unless you use Factory reset.</p>
-                                        </div>
-                                        <div class="settings-section">
-                                            <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1"/><path d="M6 5.2v3.2M6 3.6h.01" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> About</h3>
-                                            <p style="font-size: 0.875rem; margin: 0; color: var(--tv-text-secondary);">magicTV v1.0</p>
                                         </div>
                                     </div>
                                 </div>

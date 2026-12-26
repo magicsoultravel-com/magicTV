@@ -51,6 +51,7 @@ import {
 import { primeBootScreen, revealBootScreen, fadeOutBootCover, revealAppBehind } from './ui/bootScreen.js';
 import { ResumeSessionModal, collectSessionTiles } from './ui/resumeSessionModal.js';
 import { initHeaderCollapse } from './ui/headerCollapse.js';
+import { initSettingsTabs } from './ui/settingsTabs.js';
 import { UserDataSettings } from './ui/userDataSettings.js';
 import { migratePersistedState } from './storage/stateMigration.js';
 import {
@@ -1108,6 +1109,7 @@ async function init() {
         }
         TvClock.init();
         initHeaderCollapse();
+        initSettingsTabs();
 
         PlayerChrome.bindControls();
         PlayerChrome.bindSettings();

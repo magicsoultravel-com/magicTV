@@ -933,3 +933,36 @@ html[data-channel-layout="list"] .channel-grid .favorite-folder-tile__delete-btn
     display: none;
 }
 
+
+/* ===== SETTINGS TAB BAR ===== */
+.settings-tab-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--tv-spacing-sm);
+}
+
+.settings-tab-btn {
+    flex: 1 1 auto;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--tv-border-light);
+    border-radius: var(--tv-radius-md);
+    background: transparent;
+    color: var(--tv-text-secondary);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+}
+
+.settings-tab-btn.is-active {
+    color: var(--tv-primary);
+    border-color: var(--tv-primary);
+    background: color-mix(in srgb, var(--tv-primary) 5%, transparent);
+}
+
+.settings-tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-md);
+}

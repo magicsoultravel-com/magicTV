@@ -217,16 +217,11 @@ The tray closes after copying, on Escape, or on any click outside it, and the ke
 Opening a magicTV deep link resolves the channel from the active catalog and plays it on a TV screen — the first free screen (only the single TV for a clean recipient), or the **last screen** when every screen is already full. It routes through normal playback, so it lands in Recents like any other watch. No share URL survives these deep links; only the channel *key* is in the URL.
 
 ### Settings
-Open via the remote/browser **Settings** tab (`#settings-panel`):
+Open via the remote/browser **Settings** tab (`#settings-panel`). The panel is tabularized into three tabs; only the active tab's subsections are shown:
 
-- **Clock** — Clock style
-- **Playback** — Buffer size (5–120s), max recents / previous channels (0–500 or unlimited)
-- **Transitions** — Channel-switch and catalog view transitions (default: Random)
-- **Appearance** — Theme, font, color groups, text size (default 75%), tile/list width (default 120px), active-tile (default Wave), visited accents (default Accent 2 / undistinguished), remote opacity & idle fade, remote texture, live preview; **Reset to defaults** under the preview
-- **Hidden / Visited Channels** — Browse and restore/remove entries by country; hover a hidden TV tile and hit its refresh icon to **check if the stream is still online** (snapshot = online, toast verdict — radio tiles are audio-only, so no check)
-- **Most watched** — Collapsible watch-time stats with refresh/clear
-- **Storage** — Counts and quota estimate
-- **About** — Version
+- **Appearance** (tab: **Appearance**) — stacks **Appearance** (Theme, font, color groups, text size (default 75%), tile/list width (default 120px), active-tile (default Wave), visited accents (default Accent 2 / undistinguished), remote opacity & idle fade, remote texture, live preview; **Reset to defaults** under the preview) and **Transitions** (Channel-switch and catalog view transitions, default: Random)
+- **Preferences** (tab: **Preferences**) — stacks Header (header modes), Clock (Clock style), YouTube, Radio, Playback (Buffer size 5–120s; max recents / previous channels 0–500 or unlimited), Most watched (collapsible watch-time stats with refresh/clear), Visited Channels and Hidden Channels (browse and restore/remove entries by country; hover a hidden TV tile and hit its refresh icon to **check if the stream is still online**)
+- **About** (tab: **About**) — stacks Storage (counts and quota estimate) and About (version)
 
 Volume and catalog layout (tiles/list) live on the player chrome / catalog toolbar, not in this panel. Screen add/remove is on the remote mosaic controls. With 2+ screens the remote also shows **Rotate TVs** — every channel shifts to the next screen (TV 1 → 2 → … → last → 1) while the pictures travel between the tiles — and **TV Travel**, whose slide-out picks **Off / Quick / Slow / Random** and auto-rotates every screen on a timer (a running travel stops when only one screen is left).
 
