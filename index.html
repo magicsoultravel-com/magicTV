@@ -1004,6 +1004,67 @@
                                                         </div>
                                                     </div>
                                                 </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="tv-empty-space-transparent">TV empty space transparency</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="tv-empty-space-transparent" aria-label="TV empty space transparency">
+                                                        <input type="range" class="settings-slider" id="tv-empty-space-transparency-slider" min="0" max="100" step="1" value="100" disabled aria-valuetext="100%" aria-label="TV empty space transparency amount">
+                                                        <span class="settings-value" id="tv-empty-space-transparency-value">100%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="non-visited-style-select">Non-visited accent</label>
+                                                    <select id="non-visited-style-select" aria-label="Non-visited channel accent style">
+                                                        <option value="undistinguished" selected>Undistinguished</option>
+                                                        <option value="accent-1">Accent 1</option>
+                                                        <option value="accent-2">Accent 2</option>
+                                                        <option value="accent-3">Accent 3</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="catalog-chrome-select">Catalog chrome</label>
+                                                    <select id="catalog-chrome-select" aria-label="Catalog chrome">
+                                                        <option value="wing" selected>Wing (default)</option>
+                                                        <option value="bar">Bottom bar</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="screen-dim-slider">Screen dim</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="screen-dim-slider" min="0" max="80" step="1" value="0" aria-valuetext="0%">
+                                                        <span class="settings-value" id="screen-dim-value">0%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="show-mosaic-watch-session">Show session play time on TVs</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="show-mosaic-watch-session" checked aria-label="Show session play time on TVs">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="show-mosaic-watch-total">Show total play time on TVs</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="show-mosaic-watch-total" checked aria-label="Show total play time on TVs">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="active-tile-select">Active Tile</label>
+                                                    <select id="active-tile-select" aria-label="Active tile indicator style">
+                                                        <option value="none">None</option>
+                                                        <option value="wave" selected>Scrolling dotted wave</option>
+                                                        <option value="pulse">Pulse</option>
+                                                        <option value="visualizer">Visualizer</option>
+                                                    </select>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="visited-style-select">Visited accent</label>
+                                                    <select id="visited-style-select" aria-label="Visited channel accent style">
+                                                        <option value="undistinguished">Undistinguished</option>
+                                                        <option value="accent-1">Accent 1</option>
+                                                        <option value="accent-2" selected>Accent 2</option>
+                                                        <option value="accent-3">Accent 3</option>
+                                                    </select>
+                                                </div>
 
                                                 <div class="settings-section__item">
                                                     <label class="settings-section__label" for="text-size-slider">Text Size</label>
@@ -1020,110 +1081,10 @@
                                                     </div>
                                                 </div>
                                                 <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="active-tile-select">Active Tile</label>
-                                                    <select id="active-tile-select" aria-label="Active tile indicator style">
-                                                        <option value="none">None</option>
-                                                        <option value="wave" selected>Scrolling dotted wave</option>
-                                                        <option value="pulse">Pulse</option>
-                                                        <option value="visualizer">Visualizer</option>
-                                                    </select>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="tv-empty-space-transparent">TV empty space transparency</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="checkbox" id="tv-empty-space-transparent" aria-label="TV empty space transparency">
-                                                        <input type="range" class="settings-slider" id="tv-empty-space-transparency-slider" min="0" max="100" step="1" value="100" disabled aria-valuetext="100%" aria-label="TV empty space transparency amount">
-                                                        <span class="settings-value" id="tv-empty-space-transparency-value">100%</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="visited-style-select">Visited accent</label>
-                                                    <select id="visited-style-select" aria-label="Visited channel accent style">
-                                                        <option value="undistinguished">Undistinguished</option>
-                                                        <option value="accent-1">Accent 1</option>
-                                                        <option value="accent-2" selected>Accent 2</option>
-                                                        <option value="accent-3">Accent 3</option>
-                                                    </select>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="non-visited-style-select">Non-visited accent</label>
-                                                    <select id="non-visited-style-select" aria-label="Non-visited channel accent style">
-                                                        <option value="undistinguished" selected>Undistinguished</option>
-                                                        <option value="accent-1">Accent 1</option>
-                                                        <option value="accent-2">Accent 2</option>
-                                                        <option value="accent-3">Accent 3</option>
-                                                    </select>
-                                                </div>
-                                                <div class="settings-section__item">
                                                     <label class="settings-section__label" for="list-width-slider">List Width</label>
                                                     <div class="settings-section__control">
                                                         <input type="range" class="settings-slider" id="list-width-slider" min="100" max="300" step="10" value="120" aria-valuetext="120px">
                                                         <span class="settings-value" id="list-width-value">120px</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="catalog-chrome-select">Catalog chrome</label>
-                                                    <select id="catalog-chrome-select" aria-label="Catalog chrome">
-                                                        <option value="wing" selected>Wing (default)</option>
-                                                        <option value="bar">Bottom bar</option>
-                                                    </select>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-module-opacity-slider">Remote module opacity</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="range" class="settings-slider" id="remote-module-opacity-slider" min="33" max="100" step="1" value="100" aria-valuetext="100%">
-                                                        <span class="settings-value" id="remote-module-opacity-value">100%</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="screen-dim-slider">Screen dim</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="range" class="settings-slider" id="screen-dim-slider" min="0" max="80" step="1" value="0" aria-valuetext="0%">
-                                                        <span class="settings-value" id="screen-dim-value">0%</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-idle-fade-enabled">Auto-hide UI when idle</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="checkbox" id="remote-idle-fade-enabled" checked aria-label="Auto-hide UI when idle">
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="show-mosaic-watch-session">Show session play time on TVs</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="checkbox" id="show-mosaic-watch-session" checked aria-label="Show session play time on TVs">
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="show-mosaic-watch-total">Show total play time on TVs</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="checkbox" id="show-mosaic-watch-total" checked aria-label="Show total play time on TVs">
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-idle-delay-slider">Idle delay before fade</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="range" class="settings-slider" id="remote-idle-delay-slider" min="0" max="300" step="1" value="10" aria-valuetext="10s">
-                                                        <span class="settings-value" id="remote-idle-delay-value">10s</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-idle-fade-slider">Idle fade duration</label>
-                                                    <div class="settings-section__control">
-                                                        <input type="range" class="settings-slider" id="remote-idle-fade-slider" min="1" max="120" step="1" value="10" aria-valuetext="10s">
-                                                        <span class="settings-value" id="remote-idle-fade-value">10s</span>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-texture-select">Remote texture</label>
-                                                    <div class="settings-section__control">
-                                                        <select id="remote-texture-select" class="settings-select" aria-label="Remote shell texture"></select>
-                                                    </div>
-                                                </div>
-                                                <div class="settings-section__item">
-                                                    <label class="settings-section__label" for="remote-button-shape-select">Remote buttons</label>
-                                                    <div class="settings-section__control">
-                                                        <select id="remote-button-shape-select" class="settings-select" aria-label="Remote button shape"></select>
                                                     </div>
                                                 </div>
                                                 <div class="settings-preview">
@@ -1163,6 +1124,61 @@
                                                         </div>
                                                     </div>
                                                     <button type="button" id="reset-appearance-btn" class="settings-reset-defaults-btn" aria-label="Reset appearance to defaults">Reset to defaults</button>
+                                                </div>
+                                            </div>
+
+                                            <div class="settings-section">
+                                                <h3 class="settings-section__title"><svg class="ui-icon" viewBox="0 0 12 12" width="12" height="12" focusable="false" aria-hidden="true"><rect x="1.6" y="2.2" width="8.8" height="6.2" rx="0.7" fill="none" stroke="currentColor" stroke-width="1"/><path d="M4.2 10.2h3.6M6 8.4v1.8" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg> Remote</h3>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-texture-select">Remote texture</label>
+                                                    <div class="settings-section__control">
+                                                        <select id="remote-texture-select" class="settings-select" aria-label="Remote shell texture"></select>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-module-opacity-slider">Remote module opacity</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-module-opacity-slider" min="33" max="100" step="1" value="100" aria-valuetext="100%">
+                                                        <span class="settings-value" id="remote-module-opacity-value">100%</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-button-shape-select">Remote buttons</label>
+                                                    <div class="settings-section__control">
+                                                        <select id="remote-button-shape-select" class="settings-select" aria-label="Remote button shape"></select>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-fade-enabled">Auto-hide UI when idle</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="checkbox" id="remote-idle-fade-enabled" checked aria-label="Auto-hide UI when idle">
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-delay-slider">Idle delay before fade</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-idle-delay-slider" min="0" max="300" step="1" value="10" aria-valuetext="10s">
+                                                        <span class="settings-value" id="remote-idle-delay-value">10s</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-section__item">
+                                                    <label class="settings-section__label" for="remote-idle-fade-slider">Idle fade duration</label>
+                                                    <div class="settings-section__control">
+                                                        <input type="range" class="settings-slider" id="remote-idle-fade-slider" min="1" max="120" step="1" value="10" aria-valuetext="10s">
+                                                        <span class="settings-value" id="remote-idle-fade-value">10s</span>
+                                                    </div>
+                                                </div>
+                                                <div class="settings-preview">
+                                                    <div class="settings-preview__label">Preview</div>
+                                                    <div class="settings-preview__variants">
+                                                        <div class="settings-preview__variant">
+                                                            <div class="settings-preview__variant-label">Rows</div>
+                                                            <div class="settings-remote-preview__rows">
+                                                                <div class="settings-remote-preview__row"></div>
+                                                                <div class="settings-remote-preview__row"></div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
 

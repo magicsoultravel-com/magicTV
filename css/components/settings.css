@@ -74,6 +74,11 @@ details.settings-section > summary::-webkit-details-marker {
     gap: var(--tv-spacing-sm);
 }
 
+/* Match the label font-size (base.tv.css sets selects to 1rem) */
+.settings-section__control select {
+    font-size: 0.875rem;
+}
+
 .settings-section__control--stack {
     flex-direction: column;
     align-items: flex-start;

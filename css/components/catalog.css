@@ -691,6 +691,19 @@ html[data-non-visited-style]:not([data-non-visited-style="undistinguished"]) .ch
     font-size: 0.7rem;
 }
 
+/* Remote quick preview — sample rows */
+.settings-remote-preview__rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-xs);
+}
+
+.settings-remote-preview__row {
+    height: 26px;
+    border-radius: var(--tv-radius-sm);
+    background: color-mix(in srgb, var(--tv-primary) 12%, transparent);
+}
+
 .channel-tile__icon {
     width: 40px;
     height: 40px;
